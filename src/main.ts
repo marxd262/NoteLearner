@@ -13,6 +13,7 @@ import { scheduleSkeleton } from "./ui/skeleton";
 import { guitarTestPage } from "./ui/guitar-test";
 import { showNotice } from "./ui/notice";
 import { applyTheme } from "./ui/theme";
+import { registerPwa } from "./ui/pwa";
 import { mountTracker } from "./ui/tracker";
 import { setGuitarScale } from "./core/stats";
 
@@ -181,6 +182,7 @@ async function boot() {
   });
   stopSkeleton();
   render();
+  registerPwa(); // offline and install, only on the hosted version
   // ask once for persistent storage so the browser does not evict the data when space runs low
   if (await requestPersistence(storage, app.state)) app.save();
 }
