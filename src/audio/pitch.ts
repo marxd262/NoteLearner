@@ -4,7 +4,6 @@ import type { Instrument } from "../core/instrument";
 export const MIN_HZ = 60;
 export const MAX_HZ = 1400;
 export const YIN_THRESHOLD = 0.15;
-export const MIN_CLARITY = 0.8;
 
 /**
  * YIN pitch estimate (de Cheveigné & Kawahara 2002): cumulative mean normalised difference,
@@ -40,8 +39,7 @@ export function yin(buf: Float32Array, sampleRate: number, opts: { minHz?: numbe
     }
   }
   if (tau < 0) return null;
-  const clarity = 1 - d[tau];
-  if (clarity < MIN_CLARITY) return null;
+  const clarity = 1 - d[tau]; // > 1 − YIN_THRESHOLD by construction: the dip passed the threshold above
   const [a, b, c] = [d[tau - 1], d[tau], d[tau + 1]];
   const denom = a - 2 * b + c;
   const shift = denom !== 0 ? (0.5 * (a - c)) / denom : 0;
