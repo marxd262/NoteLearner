@@ -1,0 +1,56 @@
+import { buildCards, cardIdFor, type Direction, START_COUNT, unlockOrder } from "./cards";
+import type { Instrument } from "./instrument";
+
+/** Indices into unlockOrder(inst), sorted ascending. */
+export type Unlocked = Record<Direction, number[]>;
+
+export function initialUnlocked(inst: Instrument): Unlocked {
+  const start = [...Array(START_COUNT(inst)).keys()];
+  return { pos2name: start, name2pos: [...start] };
+}
+
+export function unlockedCardIds(inst: Instrument, dir: Direction, idx: number[]): Set<string> {
+  const order = unlockOrder(inst);
+  return new Set(idx.map((i) => cardIdFor(inst, dir, order[i])));
+}
+
+export function tryUnlock(
+  inst: Instrument,
+  dir: Direction,
+  idx: number[],
+  seated: (cardId: string) => boolean,
+): number[] {
+  const ids = unlockedCardIds(inst, dir, idx);
+  if (![...ids].every(seated)) return idx;
+  const order = unlockOrder(inst);
+  const have = new Set(idx);
+  for (let i = 0; i < order.length; i++) {
+    if (have.has(i)) continue;
+    have.add(i);
+    if (!ids.has(cardIdFor(inst, dir, order[i]))) break; // a new card arrived
+  }
+  return [...have].sort((a, b) => a - b);
+}
+
+/** Call only when the target time of `dir` was lowered. */
+export function lockOnTargetDrop(
+  inst: Instrument,
+  dir: Direction,
+  idx: number[],
+  seatedAtNew: (cardId: string) => boolean,
+): number[] {
+  const order = unlockOrder(inst);
+  const start = START_COUNT(inst);
+  return idx.filter((i) => i < start || seatedAtNew(cardIdFor(inst, dir, order[i])));
+}
+
+/** Zone cards follow name→position progress: a zone is free once every position in it is free there. */
+export function unlockedZoneIds(inst: Instrument, name2posIdx: number[]): Set<string> {
+  const order = unlockOrder(inst);
+  const free = new Set(name2posIdx.map((i) => `${order[i].string}:${order[i].fret}`));
+  return new Set(
+    buildCards(inst)
+      .filter((c) => c.dir === "zone" && c.positions.every((p) => free.has(`${p.string}:${p.fret}`)))
+      .map((c) => c.id),
+  );
+}

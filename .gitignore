@@ -1,0 +1,25 @@
+# Dependencies and build output (npm install / npm run build recreate them)
+node_modules/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+*.log
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local secrets
+.env
+.env.*
+
+# Local work notes and tool state: implementation plans, design-tool brief, agent workspaces
+docs/superpowers/
+.ui-craft/
+.superpowers/
+.claude/
+graphify-out/

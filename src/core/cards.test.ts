@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { buildCards, START_COUNT, unlockOrder } from "./cards";
+import { GUITAR_6_STD, isNatural, pitchClass } from "./instrument";
+
+describe("buildCards", () => {
+  it("builds 78 pos2name and 72 name2pos cards for 6 strings", () => {
+    const cards = buildCards(GUITAR_6_STD);
+    expect(cards.filter((c) => c.dir === "pos2name")).toHaveLength(78);
+    expect(cards.filter((c) => c.dir === "name2pos")).toHaveLength(72);
+  });
+  it("scales to a 7-string instrument", () => {
+    const seven = { ...GUITAR_6_STD, id: "x", strings: [35, ...GUITAR_6_STD.strings] };
+    expect(buildCards(seven).filter((c) => c.dir !== "zone")).toHaveLength(91 + 84);
+    expect(buildCards(seven).filter((c) => c.dir === "zone")).toHaveLength(60);
+  });
+  it("accepts fret 0 and 12 for the open-string pitch class", () => {
+    const cards = buildCards(GUITAR_6_STD);
+    expect(cards.find((c) => c.id === "gtr6-std:name2pos:0:4")).toMatchObject({ frets: [0, 12] });
+  });
+});
+
+describe("unlockOrder", () => {
+  const order = unlockOrder(GUITAR_6_STD);
+  it("covers every position exactly once, deterministically", () => {
+    expect(order).toHaveLength(78);
+    expect(new Set(order.map((p) => `${p.string}:${p.fret}`)).size).toBe(78);
+    expect(unlockOrder(GUITAR_6_STD)).toEqual(order);
+    expect(START_COUNT(GUITAR_6_STD)).toBe(12);
+  });
+  it("starts with frets 0/12, then 5, then 7", () => {
+    expect(order.slice(0, 12).every((p) => p.fret === 0 || p.fret === 12)).toBe(true);
+    expect(order.slice(12, 18).every((p) => p.fret === 5)).toBe(true);
+    expect(order.slice(18, 24).every((p) => p.fret === 7)).toBe(true);
+  });
+  it("puts naturals before accidentals in the rest", () => {
+    const rest = order.slice(24).map((p) => isNatural(pitchClass(GUITAR_6_STD, p.string, p.fret)));
+    const firstAcc = rest.indexOf(false);
+    expect(firstAcc).toBeGreaterThan(-1);
+    expect(rest.slice(firstAcc).every((n) => !n)).toBe(true);
+  });
+  it("never repeats a string back to back after the start set", () => {
+    for (let i = 13; i < order.length; i++) expect(order[i].string).not.toBe(order[i - 1].string);
+  });
+});
