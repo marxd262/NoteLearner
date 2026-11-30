@@ -4,7 +4,7 @@ import { createGateMeter } from "./gate-meter";
 
 function make(gateDb = -42) {
   const onGate = vi.fn();
-  const m = createGateMeter({ gateDb, label: "Gate", onGate });
+  const m = createGateMeter({ gateDb, label: "Gate", levelLabel: "Pegel", onGate });
   document.body.replaceChildren(m.el);
   const track = m.el.querySelector<HTMLElement>(".gmeter-track")!;
   track.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 6, right: 600, bottom: 6, x: 0, y: 0, toJSON() {} });
@@ -86,5 +86,27 @@ describe("gate meter review fixes", () => {
   it("the bar has a grab area taller than the 6 px line", async () => {
     const { readFileSync } = await import("node:fs");
     expect(readFileSync("src/styles.css", "utf8")).toMatch(/\.gmeter-track::before\s*\{[^}]*inset:\s*-\d+px 0/);
+  });
+});
+
+describe("level meter for screen readers", () => {
+  it("is a meter with label and range, updated at most every 250 ms", () => {
+    vi.useFakeTimers();
+    const { m } = make();
+    const fill = m.el.querySelector<HTMLElement>('[role="meter"]')!;
+    expect(fill.getAttribute("aria-label")).toBe("Pegel");
+    expect(fill.getAttribute("aria-valuemin")).toBe("-60");
+    expect(fill.getAttribute("aria-valuemax")).toBe("0");
+    const seen = new Set<string | null>();
+    for (let i = 0; i < 10; i++) {
+      m.setLevel(-40 + i);
+      seen.add(fill.getAttribute("aria-valuenow"));
+      vi.advanceTimersByTime(16);
+    }
+    expect(seen.size).toBe(1);
+    vi.advanceTimersByTime(300);
+    m.setLevel(-20);
+    expect(fill.getAttribute("aria-valuenow")).toBe("-20");
+    vi.useRealTimers();
   });
 });

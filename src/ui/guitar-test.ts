@@ -149,6 +149,7 @@ export function createGuitarTestPage(deps: Partial<GuitarDeps> = {}): Page {
     const gateMeter = createGateMeter({
       gateDb: cfg.gateDb,
       label: t().session.gateLabel,
+      levelLabel: t().session.levelLabel,
       onGate: (db, done) => {
         cfg.gateDb = db;
         tracker?.setGate(db);
@@ -195,6 +196,7 @@ export function createGuitarTestPage(deps: Partial<GuitarDeps> = {}): Page {
       st.input = null;
       tracker = null;
       gateMeter.setLevel(-Infinity);
+      for (const f of root.querySelectorAll<HTMLElement>(".gt-level-fill")) f.style.width = "0%"; // no frozen last value
       btn.textContent = tg.start;
       if (!disposed) showIdle();
     }
@@ -205,6 +207,7 @@ export function createGuitarTestPage(deps: Partial<GuitarDeps> = {}): Page {
       btn.disabled = true;
       setStatus("");
       let inp: AudioInput | null = null;
+      const asked = cfg.deviceId; // another device chosen while the browser asks: that one wins
       try {
         const r = await openSaved(d, cfg, () => disposed);
         inp = r.input;
@@ -218,6 +221,10 @@ export function createGuitarTestPage(deps: Partial<GuitarDeps> = {}): Page {
         btn.disabled = false;
       }
       if (!inp) return;
+      if (cfg.deviceId !== asked && !disposed) {
+        inp.close();
+        return void start();
+      }
       st.input = inp;
       st.last = inp;
       inp.onEnded(() => {
@@ -247,6 +254,8 @@ export function createGuitarTestPage(deps: Partial<GuitarDeps> = {}): Page {
         : on === false ? `<span class="gt-flag ok" aria-label="${name} ${tp.off}">${name} ${ICON.check}</span>`
         : `<span class="gt-flag" aria-label="${name} ${tp.unknown}">${name} –</span>`;
       $("[data-filters]").innerHTML = `${tg.filters} ${flag(tg.echo, f.echoCancellation)} ${flag(tg.noise, f.noiseSuppression)} ${flag(tg.agc, f.autoGainControl)}`;
+      if ([f.echoCancellation, f.noiseSuppression, f.autoGainControl].includes(true))
+        setStatus([$("[data-status]").textContent, tg.filterOn].filter(Boolean).join(" · ")); // visible, not only a tooltip
       tracker = new NoteTracker(inp.sampleRate, cfg.gateDb);
       renderGateChannel();
       cents = [];
@@ -328,7 +337,11 @@ export function createGuitarTestPage(deps: Partial<GuitarDeps> = {}): Page {
         area.select();
       }
     });
-    btn.addEventListener("click", () => (st.input ? stop() : void start()));
+    btn.addEventListener("click", () => {
+      if (!st.input) return void start();
+      stop();
+      setStatus(tg.stopped);
+    });
     chSel.addEventListener("change", () => {
       cfg.channel = Number(chSel.value);
       tracker?.reset();

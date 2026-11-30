@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AudioInput, InputError } from "../audio/input";
 import { tone } from "../audio/test-signals";
 import { defaultState, normalizeState, type Settings } from "../core/store";
+import { readFileSync } from "node:fs";
 import { createGuitarTestPage, type GuitarDeps } from "./guitar-test";
+import { sessionPage } from "./session";
 import { setLocale } from "./i18n";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -337,5 +339,72 @@ describe("cleanup round: test page", () => {
     expect(root.querySelector<HTMLElement>("[data-gate-row] .gmeter-fill")!.style.width).not.toBe("0%");
     root.querySelector<HTMLButtonElement>("[data-start]")!.click();
     expect(root.querySelector<HTMLElement>("[data-gate-row] .gmeter-fill")!.style.width).toBe("0%");
+  });
+});
+
+describe("cleanup round: test page", () => {
+  const status = (root: HTMLElement) => root.querySelector("[data-status]")!.textContent!;
+  it("a filter still on is named in the status line, not only in a tooltip", async () => {
+    const inp = fakeInput();
+    inp.filters = { echoCancellation: true, noiseSuppression: false, autoGainControl: false };
+    const { root } = mount(deps({ input: inp }));
+    await start(root);
+    expect(status(root)).toContain("nicht abgeschaltet");
+  });
+
+  it("after Stop the levels drop to zero and the status says how to go on", async () => {
+    const { root } = mount(deps({ input: fakeInput({ buf: tone(110), ch: 0 }) }));
+    await start(root);
+    for (let i = 0; i < 3; i++) frames.shift()?.(i * 16);
+    const fill = () => root.querySelector<HTMLElement>("[data-level] .gt-level-fill")!.style.width;
+    expect(fill()).not.toBe("0%");
+    root.querySelector<HTMLButtonElement>("[data-start]")!.click();
+    expect(fill()).toBe("0%");
+    expect(status(root)).toContain("Gestoppt");
+  });
+
+  it("the last device chosen while the permission is pending wins", async () => {
+    const pending: ((v: AudioInput) => void)[] = [];
+    const opened: (string | null)[] = [];
+    const d = deps({
+      openInput: vi.fn((o: { deviceId: string | null }) => {
+        opened.push(o.deviceId);
+        return new Promise<AudioInput>((r) => pending.push(r));
+      }),
+      listInputs: vi.fn(async () => [{ deviceId: "a", label: "A" }, { deviceId: "b", label: "B" }]),
+    });
+    const { root, state } = mount(d);
+    await flush();
+    root.querySelector<HTMLButtonElement>("[data-start]")!.click();
+    const sel = root.querySelector<HTMLSelectElement>("[data-device]")!;
+    sel.value = "b";
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+    pending.shift()!(fakeInput({ id: "a", label: "A" })); // the first request answers with the old device
+    await flush();
+    await flush();
+    pending.shift()?.(fakeInput({ id: "b", label: "B" }));
+    await flush();
+    await flush();
+    expect(opened.at(-1)).toBe("b");
+    expect(state.settings.input.deviceId).toBe("b");
+  });
+
+  it("many channels keep readable, wrapping level bars", () => {
+    const css = readFileSync("src/styles.css", "utf8");
+    expect(css).toMatch(/\.gt-levels \{[^}]*flex-wrap: wrap/);
+    expect(css).toMatch(/\.gt-level-bar \{[^}]*min-width: (8|9|[1-9][0-9])px/);
+  });
+
+  it("Karten and the test page share one gate setting", async () => {
+    const { root, state, stop } = mount(deps());
+    root.querySelector<HTMLElement>('.gmeter [role="slider"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    expect(state.settings.input.gateDb).toBe(-49);
+    stop();
+    const r2 = document.createElement("div");
+    document.body.replaceChildren(r2);
+    state.settings.answerInput = "guitar";
+    const off = sessionPage("learn", deps())(r2, { state, save: vi.fn(() => true) });
+    expect(r2.querySelector('.gmeter [role="slider"]')!.getAttribute("aria-valuenow")).toBe("-49");
+    off?.();
   });
 });

@@ -8,10 +8,12 @@ const pct = (db: number) => Math.max(0, Math.min(1, (db - SCALE_MIN) / -SCALE_MI
 const clampGate = (db: number) => Math.max(GATE_MIN, Math.min(GATE_MAX, Math.round(db)));
 const fmt = (n: number) => `${Math.round(n * 100) / 100}%`;
 
-export function createGateMeter(opts: { gateDb: number; label: string; onGate: (db: number, done: boolean) => void }) {
+const ARIA_EVERY_MS = 250; // screen readers get the level a few times a second, not every frame
+
+export function createGateMeter(opts: { gateDb: number; label: string; levelLabel: string; onGate: (db: number, done: boolean) => void }) {
   const el = document.createElement("div");
   el.className = "gmeter";
-  el.innerHTML = `<div class="gmeter-track"><div class="gmeter-fill"></div>
+  el.innerHTML = `<div class="gmeter-track"><div class="gmeter-fill" role="meter" aria-label="${opts.levelLabel}" aria-valuemin="${SCALE_MIN}" aria-valuemax="0"></div>
     <div class="gmeter-gate" role="slider" tabindex="0" aria-label="${opts.label}" aria-valuemin="${GATE_MIN}" aria-valuemax="${GATE_MAX}"></div></div>`;
   const track = el.querySelector<HTMLElement>(".gmeter-track")!;
   const fill = el.querySelector<HTMLElement>(".gmeter-fill")!;
@@ -19,6 +21,7 @@ export function createGateMeter(opts: { gateDb: number; label: string; onGate: (
   let gate = clampGate(opts.gateDb);
   let level = -Infinity;
   let dragging: number | null = null; // pointer id while dragging
+  let ariaAt = -Infinity;
 
   const renderFill = () => {
     const l = pct(level);
@@ -84,6 +87,11 @@ export function createGateMeter(opts: { gateDb: number; label: string; onGate: (
     setLevel(db: number) {
       level = db;
       renderFill();
+      const now = Date.now();
+      if (now - ariaAt >= ARIA_EVERY_MS) {
+        ariaAt = now;
+        fill.setAttribute("aria-valuenow", String(Math.round(Math.max(SCALE_MIN, Math.min(0, db)))));
+      }
     },
     setGate,
   };

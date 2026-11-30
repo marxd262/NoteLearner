@@ -431,6 +431,22 @@ describe("review fixes", () => {
     expect(app.state.settings.cardTypes).toEqual(["pos2name", "zone"]);
   });
 
+  it("the tuner is written only when what it shows changes", async () => {
+    const d = deps();
+    const { root } = mount(d);
+    await flush();
+    await flush();
+    warm();
+    const tuner = root.querySelector("[data-tuner]")!;
+    let changes = 0;
+    const obs = new MutationObserver((m) => (changes += m.length));
+    obs.observe(tuner, { subtree: true, childList: true, characterData: true, attributes: true });
+    for (let i = 0; i < 20; i++) tick();
+    await Promise.resolve();
+    obs.disconnect();
+    expect(changes).toBe(0);
+  });
+
   it("switching to guitar while paused drops a pos2name card", async () => {
     const d = deps();
     const { root } = mount(d, (s) => {

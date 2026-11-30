@@ -405,9 +405,10 @@ h1.wordmark { font-size: var(--fs-l); line-height: 1.2; margin: 0; }
 .gt-input { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .gt-input .pick select { max-width: 280px; }
 /* always one row, however many channels arrive: the board below must not move on Start */
-.gt-levels { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 160px); gap: var(--space-4); min-height: 20px; }
+.gt-levels { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); min-height: 20px; }
+.gt-level { flex: 0 1 160px; min-width: 64px; }
 .gt-level { display: flex; align-items: center; gap: var(--space-2); font: var(--fs-xs) var(--mono); color: var(--muted); }
-.gt-level-bar { flex: 1; height: 8px; background: var(--raised); border-radius: var(--radius-pill); overflow: hidden; }
+.gt-level-bar { flex: 1; min-width: 8px; height: 8px; background: var(--raised); border-radius: var(--radius-pill); overflow: hidden; }
 .gt-level-fill { display: block; height: 100%; width: 0; background: var(--accent); }
 .gt-level[data-clip] .gt-level-fill { background: var(--bad); }
 .gt-tuner { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); }

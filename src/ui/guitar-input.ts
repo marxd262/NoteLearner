@@ -65,6 +65,7 @@ export function createGuitarInput(opts: {
   const gateMeter = createGateMeter({
     gateDb: cfg.gateDb,
     label: tr.session.gateLabel,
+    levelLabel: tr.session.levelLabel,
     onGate: (db, done) => {
       cfg.gateDb = db;
       answers?.setGate(db);
@@ -75,7 +76,10 @@ export function createGuitarInput(opts: {
   $("[data-gate-slot]").append(gateMeter.el);
   gateLabel.textContent = tr.session.gate(cfg.gateDb);
 
+  let tunerShown = "";
   function renderTuner(midi: number | null, cents: number | null) {
+    if (`${midi}|${cents}` === tunerShown) return; // silence repeats every frame: write only on change
+    tunerShown = `${midi}|${cents}`;
     const mark = $("[data-tuner-mark]");
     const on = midi !== null && cents !== null;
     $("[data-tuner-note]").textContent = on ? noteText(midi) : "";
