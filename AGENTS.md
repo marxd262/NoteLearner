@@ -20,6 +20,7 @@ npm run dev              # dev server
 
 - **Windows:** run Vitest from a path with an uppercase drive letter (`cd C:/dev/...`); started from `c:/...` the suite fails.
 - Run all three (tests, tsc, build) before you call a change done.
+- Every push to `main` runs `.github/workflows/pages.yml`: type check, tests, build, then deploy `dist/` to GitHub Pages. A red suite blocks the deploy.
 
 ## Layout
 

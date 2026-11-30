@@ -12,7 +12,9 @@ The interface is available in English and German, with light and dark themes.
 
 ## Getting started
 
-Requires [Node.js](https://nodejs.org) 22 or newer.
+**Online:** [marxd262.github.io/NoteLearner](https://marxd262.github.io/NoteLearner/). Nothing to install, and progress stays in your browser. The online version and a local copy keep separate progress; move it with export/import under *Progress › Data*.
+
+**Local copy:** requires [Node.js](https://nodejs.org) 22 or newer.
 
 ```sh
 npm install
