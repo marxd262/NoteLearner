@@ -1,40 +1,40 @@
 # NoteLearner
 
-Lerntool für die Töne auf dem Gitarrengriffbrett. Läuft komplett lokal im Browser – kein Server, kein Konto; der Lernstand bleibt im Browser (IndexedDB).
+A practice tool for learning the notes on the guitar fretboard. It runs entirely in your browser: no server, no account. Your progress is stored locally in the browser (IndexedDB).
 
-- **Drill** – sechs Schritte mit Metronom: einen Ton auf allen Saiten finden, im Takt, mit Vorzeichen, in Paaren, ohne Pause. Die Töne einer Runde lassen sich anklicken oder mit ← → wechseln.
-- **Karten** – Position → Name und Name → Position, neue Töne werden nach und nach freigeschaltet.
-- **Weak Spots** – übt gezielt die langsamsten und fehlerhaftesten Stellen.
-- **Fortschritt** – Heatmap, Übungszeit, Verlauf und Datenübersicht.
-- **Gitarre als Eingabe** (optional) – statt der Tastatur die echte Gitarre spielen, per Audio-Interface oder USB-Gerät (getestet mit einem Line 6 Helix LT). Mit Noise-Gate, Stimmgerät und einer Testseite unter *Fortschritt › Gitarre*. Im Drill wertet die App jeden Schlag aus und zeigt, was gespielt wurde.
+- **Drill**: six steps with a metronome. Find one note on every string, play it in time, then with sharps and flats, in pairs and without pauses. Click a note of the current round or use ← → to switch.
+- **Cards**: position → name and name → position, with new notes unlocked step by step.
+- **Weak Spots**: practises the spots where you are slowest or make the most mistakes.
+- **Progress**: heatmap, practice time, history and an overview of your data.
+- **Guitar input** (optional): play your real guitar instead of using the keyboard, through an audio interface or a USB device (tested with a Line 6 Helix LT). It includes a noise gate, a tuner and a test page under *Progress › Guitar*. In the drill the app judges every beat and shows what you played.
 
-Oberfläche auf Deutsch und Englisch, helles und dunkles Design.
+The interface is available in English and German, with light and dark themes.
 
-## Starten
+## Getting started
 
-Voraussetzung: [Node.js](https://nodejs.org) 22 oder neuer.
+Requires [Node.js](https://nodejs.org) 22 or newer.
 
 ```sh
 npm install
 npm run build
 ```
 
-Danach `dist/index.html` im Browser öffnen (Chromium-Browser oder Firefox) und den Tab anpinnen. Die Datei ist eigenständig und lässt sich auch einzeln weitergeben.
+Then open `dist/index.html` in your browser (Chromium-based or Firefox) and pin the tab. The file is self-contained, so you can also pass it on on its own.
 
-Für die Gitarren-Eingabe fragt der Browser nach dem Mikrofon-Zugriff; als Eingang das Audio-Interface wählen.
+For guitar input the browser asks for microphone access. Choose your audio interface as the input.
 
-## Entwickeln
+## Development
 
-| Befehl | Zweck |
+| Command | Purpose |
 |---|---|
-| `npm run dev` | Entwicklungsserver mit Live-Reload |
+| `npm run dev` | Development server with live reload |
 | `npm test` | Tests (Vitest) |
-| `npx tsc --noEmit -p .` | Typprüfung |
+| `npx tsc --noEmit -p .` | Type check |
 
-Unter Windows die Tests aus einem Pfad mit großem Laufwerksbuchstaben starten (`C:\…`, nicht `c:\…`).
+On Windows, run the tests from a path with an uppercase drive letter (`C:\…`, not `c:\…`).
 
-Aufbau: `src/core` (Lernstand, Statistik, Speicher), `src/drill` (Metronom, Abläufe, Bewertung), `src/audio` (Tonerkennung), `src/ui` (Seiten). Die Design-Dokumente liegen in [`docs/design`](docs/design).
+Layout: `src/core` (learning state, statistics, storage), `src/drill` (metronome, sequences, judging), `src/audio` (pitch detection), `src/ui` (pages). Design documents (in German) are in [`docs/design`](docs/design).
 
-## Lizenz
+## License
 
 [GPL-3.0-or-later](LICENSE)

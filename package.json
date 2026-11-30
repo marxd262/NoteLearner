@@ -1,7 +1,7 @@
 {
   "name": "notelearner",
   "version": "1.0.0",
-  "description": "Lerntool für die Töne auf dem Gitarrengriffbrett, läuft lokal im Browser",
+  "description": "Practice tool for learning the notes on the guitar fretboard, runs locally in the browser",
   "license": "GPL-3.0-or-later",
   "private": true,
   "type": "module",
