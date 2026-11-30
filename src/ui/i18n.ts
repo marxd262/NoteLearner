@@ -130,6 +130,8 @@ const de = {
     noteNames: "Notennamen",
     step6: "Erhöhe das Tempo und wiederhole Schritte 2–5. Ziel: 80 BPM",
     toStep2: "Zu Schritt 2",
+    waitingForMic: "Warte auf das Mikrofon …",
+    micUnjudged: "Mikrofon nicht verfügbar – diese Runde wird nicht bewertet",
     noAudio: "Kein Ton verfügbar – der Browser erlaubt hier keine Audiowiedergabe. Prüfe die Audio-Freigabe für diese Seite und das Ausgabegerät.",
     instructions: {
       1: "Spiele den Ton auf Saite 6 bis 1 und zurück bis 5 (dann wieder ab 6) – im eigenen Tempo, mit dem Zeigefinger. Muster nicht auswendig lernen, das Diagramm darf helfen.",
@@ -434,6 +436,8 @@ const en: Dict = {
     noteNames: "Note names",
     step6: "Raise the tempo and repeat steps 2–5. Goal: 80 BPM",
     toStep2: "Go to step 2",
+    waitingForMic: "Waiting for the microphone …",
+    micUnjudged: "Microphone unavailable – this round is not judged",
     noAudio: "No sound available – the browser does not allow audio playback here. Check the audio permission for this page and the output device.",
     instructions: {
       1: "Play the note on strings 6 to 1 and back to 5 (then from 6 again) – at your own pace, with your index finger. Don't memorise patterns, the chart may help.",

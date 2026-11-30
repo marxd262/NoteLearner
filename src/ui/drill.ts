@@ -5,7 +5,7 @@ import { Metronome } from "../drill/metronome";
 import { cycleStrings, type DrillItem, stepItems } from "../drill/sequence";
 import { type Beat, COUNT_IN, DrillTimeline } from "../drill/timeline";
 import { kbd } from "./fmt";
-import { ICON } from "./icons";
+import { ICON, icon } from "./icons";
 import { label, t } from "./i18n";
 import { type Mark, renderFretboard } from "./fretboard";
 import type { GuitarAnswer } from "../audio/guitar-answers";
@@ -17,6 +17,8 @@ import { summaryText, type Tally, tallyAdd } from "../drill/tally";
 import { FollowSequence } from "../drill/follow";
 import type { GuitarDeps } from "./guitar-test";
 
+const DOT_RIGHT = icon(`<path d="M3 8.5l3 3 7-7"/>`, 10);
+const DOT_WRONG = icon(`<path d="M4 4l8 8M12 4l-8 8"/>`, 10);
 const itemLabel = (it: DrillItem) => it.notes.map((n) => label(n.pc, n.pref)).join(" ");
 
 export function createDrillPage(audio: () => AudioContext = () => new AudioContext(), deps: Partial<GuitarDeps> = {}): Page {
@@ -50,7 +52,9 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
     let passStart = 0; // beat index of the accent that opened the pass on screen
     let cycleFaulty = false;
     let streak = 0;
-    let cleanOnNote = 0; // clean passes on the note now asked, in a row or not
+    let cleanOnNote = 0;
+    let ignoreBefore = 0; // results of beats before the last note change belong to the old note
+    let pendingStart = false; // Space while the microphone opens: start once it is ready // clean passes on the note now asked, in a row or not
     let tally: Tally = { cycles: 0, errors: [] };
     let follow: FollowSequence | null = null; // step 1 without metronome, with guitar
     const metroStep1 = () => ds.step === 1 && ds.step1Metronome;
@@ -88,10 +92,17 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       isWanted: guitar,
       onAnswer: (a) => onGuitarAnswer(a),
       onFrame: (tMs) => onGuitarFrame(tMs),
-      onState: () => {
+      onState: (kind) => {
         if (!gi.isOpen()) stopJudging(); // disconnected or failed: the metronome goes on, nothing is judged
         renderGuitarMsg();
-        if (ds.step === 1 && !ds.step1Metronome && items.length) step1Show(); // follow mode starts or ends with the input
+        if (kind === "error" && pendingStart) {
+          pendingStart = false;
+          start(); // waited for the microphone, it failed: play anyway, unjudged (start says so)
+        }
+        if (ds.step === 1 && !ds.step1Metronome && items.length) {
+          step1Show(); // follow mode starts or ends with the input
+          step1Status();
+        }
       },
     });
     $(".bar").after(gi.row);
@@ -133,6 +144,7 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       judge.clear();
       results.clear();
       timeline?.setAuto(ds.auto); // no judging: the drill moves on after N passes again, it never gets stuck
+      renderCount(0); // shown only while judged: clears it
       if (running) renderDots();
     }
 
@@ -286,7 +298,7 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       if (follow) $("[data-status]").innerHTML = `${summary ? `${summary} · ` : ""}${kbd("←")} ${kbd("→")} ${td.switchNote}`;
     }
     function step1Status() {
-      $("[data-status]").innerHTML = !ds.auto
+      $("[data-status]").innerHTML = !ds.auto || followMode() // followed by the guitar: Space does nothing there
         ? `${kbd("←")} ${kbd("→")} ${td.switchNote}`
         : autoTimer
           ? `${td.nextIn(remaining)} · ${kbd("Space")} ${td.stops}`
@@ -358,7 +370,8 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       $("[data-beats]").innerHTML = Array.from({ length: cycleLen() }, (_, i) => {
         const r = results.get(passStart + i);
         const off = r?.offsetMs != null ? `<span class="beat-off" style="left:${50 + Math.max(-50, Math.min(50, (r.offsetMs / spb) * 100))}%"></span>` : "";
-        return `<span class="${i === posInCycle ? "on" : ""}"${r ? ` data-result="${r.result}"` : ""}>${off}</span>`;
+        const mark = r?.result === "right" ? DOT_RIGHT : r?.result === "wrong" ? DOT_WRONG : ""; // shape, not only colour
+        return `<span class="${i === posInCycle ? "on" : ""}"${r ? ` data-result="${r.result}"` : ""}>${mark}${off}</span>`;
       }).join("");
     }
     /** Index of a note beat within its pass: beats since the accent that opened it. */
@@ -380,7 +393,7 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       if (!tl) return;
       for (const r of rs) {
         const b = tl.beat(r.beat);
-        if (b.kind !== "note") continue;
+        if (b.kind !== "note" || r.beat < ignoreBefore) continue;
         const pos = posOf(tl, r.beat);
         results.set(r.beat, r);
         if (r.result !== "right") {
@@ -448,6 +461,7 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       cycleFaulty = false;
       streak = 0;
       cleanOnNote = 0;
+      ignoreBefore = 0;
       tally = { cycles: 0, errors: [] };
       if (judging) gi.arm(ctxToPerfMs(mctx, mctx.currentTime), (m) => judge.acceptsAt(lastFrameT)(m));
       metronome.start(ds.bpm, (beat, when) => {
@@ -460,8 +474,22 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       });
       running = true;
       runStatus();
+      if (guitar() && !judging) $("[data-status]").innerHTML = `${td.micUnjudged} · ${$("[data-status]").innerHTML}`;
+    }
+    /** Space: with the guitar chosen and its microphone still opening, wait for it so the round is judged. */
+    function startOrWait() {
+      if (pendingStart) return;
+      if (!guitar() || gi.isOpen() || gi.error()) return start();
+      pendingStart = true;
+      $("[data-status]").textContent = td.waitingForMic;
+      void gi.open(() => {
+        if (!pendingStart) return;
+        pendingStart = false;
+        start();
+      });
     }
     function stop(): string {
+      pendingStart = false;
       if (running) app.pauseTracking?.();
       metronome?.stop();
       const summary = judging ? takeSummary() : "";
@@ -478,6 +506,7 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       if (item !== undefined) timeline.jumpTo(item, from);
       else if (delta) timeline.jump(delta, from);
       else return;
+      ignoreBefore = from;
       if (judging) {
         judge.dropFrom(from); // beats planned for the old note
         const summary = takeSummary();
@@ -507,7 +536,7 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       body.innerHTML = `
         <div class="queue" data-queue></div>
         <div class="stage"><div class="big" data-note></div><div class="sub" data-string></div><div class="played" data-played></div></div>
-        <div class="beats-row"><div class="beats" data-beats></div><div class="pass-count" data-count aria-live="polite"></div></div>
+        <div class="beats-row"><div class="beats" data-beats aria-hidden="true"></div><div class="pass-count" data-count aria-live="polite"></div></div>
         <div data-board></div>
         ${ds.step === 1 ? `<p class="seq" data-seq></p>
           <p class="labels-toggle"><label><input type="checkbox" data-labels ${labels ? "checked" : ""}> ${td.noteNames}</label></p>` : ""}
@@ -517,6 +546,7 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       if (metroStep1()) {
         $<HTMLInputElement>("[data-labels]").addEventListener("change", (e) => {
           labels = (e.target as HTMLInputElement).checked;
+          if (!running) showIdle(resumeItem); // running: the next beat draws it
         });
         $<HTMLElement>("[data-seq]").hidden = true;
         timeline = newTimeline();
@@ -525,7 +555,8 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       } else if (ds.step === 1) {
         $<HTMLInputElement>("[data-labels]").addEventListener("change", (e) => {
           labels = (e.target as HTMLInputElement).checked;
-          step1Show();
+          const pc = items[idx].notes[0].pc; // redraw only: the pass and its position stay
+          board(follow ? follow.current() : undefined, step1Marks(pc));
         });
         $("[data-string]").textContent = td.ownPace;
         items = stepItems(1, rng);
@@ -596,7 +627,7 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       if (e.key === " ") {
         e.preventDefault();
         if (ds.step === 1 && !ds.step1Metronome) step1Toggle();
-        else if (ds.step <= 5) running ? stop() : start();
+        else if (ds.step <= 5) running ? stop() : startOrWait();
       } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
         const d = e.key === "ArrowRight" ? 1 : -1;

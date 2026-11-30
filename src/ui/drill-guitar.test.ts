@@ -553,6 +553,23 @@ describe("review fixes: step 1 follows you", () => {
     expect(row()).toBe("0 / 1");
   });
 
+  it("follow mode hints ← →, not Space", async () => {
+    const { root } = await step1((s) => (s.settings.drill.auto = true));
+    const status = root.querySelector("[data-status]")!.textContent!;
+    expect(status).toContain("Ton wechseln");
+    expect(status).not.toContain("Space");
+  });
+
+  it("the note-name switch keeps the follow-mode position", async () => {
+    const { root } = await step1((s) => (s.settings.drill.stringOrder = "original"));
+    for (let i = 0; i < 3; i++) pluck(askedStep1(root)!.midi);
+    const box = root.querySelector<HTMLInputElement>("[data-labels]")!;
+    box.checked = true;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+    const spans = [...root.querySelectorAll("[data-seq] span")];
+    expect(spans.findIndex((s) => s.classList.contains("cur"))).toBe(3);
+  });
+
   it("a clean pass shows up next to the dots", async () => {
     const { root } = await step1((s) => (s.settings.drill.stringOrder = "original"));
     for (let i = 0; i < 10; i++) pluck(askedStep1(root)!.midi);
@@ -588,5 +605,102 @@ describe("review fixes: step 1 follows you", () => {
     v.value = "2";
     v.dispatchEvent(new Event("change", { bubbles: true }));
     expect(app.state.settings.drill.autoCycles).toBe(2);
+  });
+});
+
+describe("cleanup round: drill", () => {
+  const status = (root: HTMLElement) => root.querySelector("[data-status]")!.textContent!;
+  /** Guitar drill whose microphone is still opening; open() or fail() decides. */
+  function mountOpening() {
+    pluckAt = -1;
+    sounding = null;
+    pending = null;
+    vi.useFakeTimers();
+    const d = deps();
+    let settle: { ok: () => void; fail: () => void } = { ok: () => {}, fail: () => {} };
+    d.openInput = vi.fn(
+      () =>
+        new Promise<typeof d.input>((res, rej) => {
+          settle = { ok: () => res(d.input), fail: () => rej(new Error("no device")) };
+        }),
+    );
+    const m = mount((s) => Object.assign(s.settings.drill, { bpm: 120, auto: false }), d);
+    const micro = async () => {
+      for (let i = 0; i < 30; i++) await Promise.resolve();
+    };
+    return { ...m, open: async () => (settle.ok(), micro()), fail: async () => (settle.fail(), micro()) };
+  }
+
+  it("right and wrong dots differ by shape, not only colour", async () => {
+    let m = await begin();
+    play(m.ctx, m.root, COUNT_IN_MS + 2 * 500 + 200, right);
+    const ok = m.root.querySelector('[data-beats] [data-result="right"] svg')?.outerHTML;
+    expect(m.root.querySelector("[data-beats]")!.getAttribute("aria-hidden")).toBe("true");
+    cleanup?.();
+    vi.useRealTimers();
+    m = await begin();
+    play(m.ctx, m.root, COUNT_IN_MS + 2 * 500 + 200, wrong);
+    const bad = m.root.querySelector('[data-beats] [data-result="wrong"] svg')?.outerHTML;
+    expect(ok).toBeTruthy();
+    expect(bad).toBeTruthy();
+    expect(ok).not.toBe(bad);
+  });
+
+  it("Space while the microphone opens starts a judged round once it is open", async () => {
+    const m = mountOpening();
+    space();
+    expect(status(m.root)).toContain("Warte auf das Mikrofon");
+    await m.open();
+    play(m.ctx, m.root, COUNT_IN_MS + 2 * 500 + 200, right);
+    expect(results(m.root, "right")).toBeGreaterThanOrEqual(1);
+  });
+
+  it("two Spaces while opening start one judged round", async () => {
+    const m = mountOpening();
+    space();
+    space();
+    await m.open();
+    play(m.ctx, m.root, COUNT_IN_MS + 2 * 500 + 200, right);
+    expect(status(m.root)).toContain("Space stoppt");
+    expect(results(m.root, "right")).toBeGreaterThanOrEqual(1);
+  });
+
+  it("the microphone fails while waiting: the round starts unjudged and says so", async () => {
+    const m = mountOpening();
+    space();
+    await m.fail();
+    play(m.ctx, m.root, COUNT_IN_MS + 2 * 500 + 200, right);
+    expect(m.root.querySelector("[data-string]")!.textContent).toMatch(/Saite \d/);
+    expect(m.root.textContent).toContain("nicht bewertet");
+    expect(m.root.querySelectorAll("[data-beats] [data-result]")).toHaveLength(0);
+  });
+
+  it("a late result of the old note does not spoil the new note's first pass", async () => {
+    const { root, ctx } = await begin();
+    const note = () => root.querySelector("[data-note]")!.textContent;
+    // beat 2 of the old note is left out: its "nothing played" is decided only after the note changed
+    play(ctx, root, COUNT_IN_MS + 2 * 500 + 60, silent);
+    const old = note();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    play(ctx, root, 10 * 500 + 400, (a) => (note() === old ? null : a.midi)); // only the new note is played
+    expect(root.querySelector("[data-count] .count-row")!.textContent).toBe("1");
+  });
+
+  it("switching to keyboard mid-run clears the counter", async () => {
+    const { root, ctx } = await begin();
+    play(ctx, root, COUNT_IN_MS + 9 * 500 + 300, right);
+    expect(root.querySelector("[data-count]")!.textContent).not.toBe("");
+    root.querySelector<HTMLButtonElement>('[data-input-mode] button[data-mode="keyboard"]')!.click();
+    expect(root.querySelector("[data-count]")!.textContent).toBe("");
+  });
+
+  it("the note-name switch redraws the stopped step-1 metronome board", () => {
+    const { root } = mount((s) => Object.assign(s.settings.drill, { step: 1, step1Metronome: true }));
+    const texts = () => root.querySelectorAll("[data-board] text").length;
+    const before = texts();
+    const box = root.querySelector<HTMLInputElement>("[data-labels]")!;
+    box.checked = true;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(texts()).toBeGreaterThan(before);
   });
 });
