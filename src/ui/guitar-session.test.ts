@@ -423,6 +423,14 @@ describe("review fixes", () => {
     expect(app.state.unlocked[GUITAR_6_STD.id].name2pos).toContain(idx(0, 5));
   });
 
+  it("ticking a type in guitar mode does not add the name→position fallback to the choice", () => {
+    const { root, app } = mount(deps(), (s) => (s.settings.cardTypes = ["pos2name"]));
+    const zone = root.querySelector<HTMLInputElement>('.multi-pop input[value="zone"]')!;
+    zone.checked = true;
+    zone.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(app.state.settings.cardTypes).toEqual(["pos2name", "zone"]);
+  });
+
   it("switching to guitar while paused drops a pos2name card", async () => {
     const d = deps();
     const { root } = mount(d, (s) => {

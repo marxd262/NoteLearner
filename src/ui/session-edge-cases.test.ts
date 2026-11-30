@@ -142,3 +142,52 @@ describe("explicit pauses stop auto tracking", () => {
     expect(pauseTracking).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("popovers and chips", () => {
+  const q = <T extends HTMLElement = HTMLElement>(root: HTMLElement, sel: string) => root.querySelector<T>(sel)!;
+  it("popover buttons announce what they open", () => {
+    const { root } = mount();
+    const pick = q(root, ".multi-btn");
+    expect(pick.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(pick.getAttribute("aria-controls")).toBe(q(root, ".multi-pop").id);
+    expect(q(root, ".multi-pop").id).toBe("session-types");
+    for (const sel of ["[data-settings-btn]", "[data-chip-target]", "[data-chip-auto]"]) {
+      expect(q(root, sel).getAttribute("aria-haspopup")).toBe("dialog");
+      expect(q(root, sel).getAttribute("aria-controls")).toBe("session-settings");
+    }
+    q(root, "[data-chip-auto]").click();
+    expect(q(root, "[data-chip-auto]").getAttribute("aria-expanded")).toBe("true");
+    key("Escape");
+    expect(q(root, "[data-chip-auto]").getAttribute("aria-expanded")).toBe("false");
+  });
+  it("a ticked type keeps focus while the picker is open; Escape closes it and returns focus to the button", () => {
+    const { root } = mount();
+    q(root, ".multi-btn").click();
+    const box = q<HTMLInputElement>(root, '.multi-pop input[value="name2pos"]');
+    box.focus();
+    box.click();
+    expect(document.activeElement).toBe(box);
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(q(root, ".multi-pop").hidden).toBe(true);
+    expect(document.activeElement).toBe(q(root, ".multi-btn"));
+  });
+  it("opening settings from a chip closes the picker", () => {
+    const { root } = mount();
+    q(root, ".multi-btn").click();
+    q(root, "[data-chip-target]").click();
+    expect(q(root, ".multi-pop").hidden).toBe(true);
+    expect(q(root, "[data-settings]").hidden).toBe(false);
+  });
+  it("a change event on Auto-Weiter while its timer runs does not restart the timer", () => {
+    vi.useFakeTimers();
+    const { root } = mount((s) => (s.settings.autoNextBy.keyboard = { on: true, okMs: 2000, badMs: 2000 }));
+    key(" ");
+    key("c");
+    const bar = q(root, "[data-autobar]");
+    vi.advanceTimersByTime(1500);
+    expect(bar.hasAttribute("data-running")).toBe(true);
+    q(root, "[data-autonext]").dispatchEvent(new Event("change", { bubbles: true }));
+    vi.advanceTimersByTime(600);
+    expect(bar.hasAttribute("data-running")).toBe(false); // moved on at the original deadline
+  });
+});

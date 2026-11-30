@@ -95,17 +95,17 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
       <div class="head" data-head>
         <div class="head-row">
           <span class="multi" data-types>
-            <button type="button" class="multi-btn" aria-haspopup="true" aria-expanded="false" title="${tr.session.types}"></button>
-            <span class="multi-pop" role="group" aria-label="${tr.session.types}" hidden>
+            <button type="button" class="multi-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="session-types" title="${tr.session.types}"></button>
+            <span class="multi-pop" id="session-types" role="group" aria-label="${tr.session.types}" hidden>
               ${CARD_KINDS.map((k) => `<label><input type="checkbox" value="${k}"> ${kindLabel(k)}<span class="kind-count" data-kind-count="${k}"></span>${k === "pos2name" ? ` <span class="only-kb" data-only-kb>${tr.session.onlyKeyboard}</span>` : ""}</label>`).join("")}
             </span></span>
           <span class="inseg" role="group" aria-label="${tr.session.input}" data-input-mode><span class="inseg-label">${tr.session.input}</span>
             <button type="button" data-mode="keyboard">${tr.session.keyboard}</button><button type="button" data-mode="guitar">${tr.session.guitar}</button></span>
-          <button type="button" class="chip" data-chip-target></button>
-          <button type="button" class="chip" data-chip-auto></button>
+          <button type="button" class="chip" data-chip-target aria-haspopup="dialog" aria-expanded="false" aria-controls="session-settings"></button>
+          <button type="button" class="chip" data-chip-auto aria-haspopup="dialog" aria-expanded="false" aria-controls="session-settings"></button>
           <span class="head-spacer"></span>
           <span class="settings-wrap" data-settings-wrap>
-            <button type="button" class="icon-btn" data-settings-btn aria-label="${tr.session.settings}" title="${tr.session.settings}" aria-haspopup="true" aria-expanded="false" aria-controls="session-settings">${ICON.sliders}</button>
+            <button type="button" class="icon-btn" data-settings-btn aria-label="${tr.session.settings}" title="${tr.session.settings}" aria-haspopup="dialog" aria-expanded="false" aria-controls="session-settings">${ICON.sliders}</button>
             <div class="settings-pop" id="session-settings" data-settings role="group" aria-label="${tr.session.settings}" hidden>
               <h2>${tr.session.targets}</h2>
               <label>${DIR_LABEL.pos2name}<span><input type="number" min="0.1" max="30" step="0.1" data-target="pos2name"> s</span></label>
@@ -168,8 +168,11 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
       auto().on = autoNext.checked;
       app.save();
       renderChips();
-      // applies to the answer on screen too, not only from the next one on
-      if (phase === "feedback") startAutoNext(lastCorrect);
+      // applies to the answer on screen too, not only from the next one on; a running timer keeps its deadline
+      if (phase === "feedback") {
+        if (!auto().on) stopAutoNext();
+        else if (!autobar.hasAttribute("data-running")) startAutoNext(lastCorrect);
+      }
     });
     for (const [el, k] of [[autoOk, "okMs"], [autoBad, "badMs"]] as const)
       el.addEventListener("change", () => {
@@ -259,6 +262,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
       pickBtn.innerHTML = `${kinds().map(kindLabel).join(", ")} ${ICON.chevronDown}`;
     };
     const openPicker = (open: boolean) => {
+      if (!open && pickPop.contains(document.activeElement)) pickBtn.focus(); // focus must not stay in a hidden box
       pickPop.hidden = !open;
       pickBtn.setAttribute("aria-expanded", String(open));
     };
@@ -272,7 +276,9 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     document.addEventListener("click", onDocClick);
     for (const b of boxes)
       b.addEventListener("change", () => {
-        const chosen = CARD_KINDS.filter((k) => boxes.find((x) => x.value === k)!.checked);
+        // with guitar and only position → name chosen, name → position is ticked as a fallback, not as a choice
+        const fallback = guitar() && !settings.cardTypes.some((k) => k !== "pos2name");
+        const chosen = CARD_KINDS.filter((k) => boxes.find((x) => x.value === k)!.checked && !(fallback && k === "name2pos"));
         // with guitar the position → name box is greyed: keep whether the keyboard asks it
         settings.cardTypes = guitar() && settings.cardTypes.includes("pos2name") ? ["pos2name", ...chosen.filter((k) => k !== "pos2name")] : chosen;
         renderPicker();
@@ -334,7 +340,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     const settingsBtn = $<HTMLButtonElement>("[data-settings-btn]");
     const openSettings = (open: boolean) => {
       settingsPop.hidden = !open;
-      settingsBtn.setAttribute("aria-expanded", String(open));
+      for (const b of [settingsBtn, $("[data-chip-target]"), $("[data-chip-auto]")]) b.setAttribute("aria-expanded", String(open));
     };
     settingsBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -414,7 +420,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     // keyboard answers must not go to a focused control (select type-ahead, number input)
     root.addEventListener("change", (e) => {
       const el = e.target as HTMLElement;
-      if (!el.closest?.("[data-settings]")) el.blur?.();
+      if (!el.closest?.("[data-settings], .multi-pop")) el.blur?.(); // open popovers keep focus; closing them hands it back
     });
 
     for (const pc of ALL_NAMES) {
@@ -709,6 +715,12 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     }
 
     function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape" && !pickPop.hidden) {
+        e.preventDefault();
+        openPicker(false);
+        pickBtn.focus();
+        return;
+      }
       if (e.key === "Escape" && !settingsPop.hidden) {
         e.preventDefault();
         openSettings(false);
