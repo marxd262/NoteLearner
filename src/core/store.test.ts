@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { type AppState, defaultState, exportJson, loadState, parseImport, saveState, serialize, storageUsage } from "./store";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { type AppState, defaultState, exportJson, loadState, parseImport, preferredLang, saveState, serialize, storageUsage } from "./store";
 
 function mem(init: Record<string, string> = {}): Storage {
   const m = new Map(Object.entries(init));
@@ -74,11 +74,29 @@ describe("store v2: full history, compact format", () => {
 });
 
 describe("locale settings", () => {
-  it("defaults to German texts and English note names", () => {
-    expect(defaultState().settings.lang).toBe("de");
-    expect(defaultState().settings.naming).toBe("en");
+  afterEach(() => vi.unstubAllGlobals());
+  const browser = (languages: string[]) => vi.stubGlobal("navigator", { languages, language: languages[0] });
+
+  it("preferredLang: the first supported language of the browser's list, else English", () => {
+    expect(preferredLang(["de-AT", "en"])).toBe("de");
+    expect(preferredLang(["en-GB", "de"])).toBe("en");
+    expect(preferredLang(["fr-FR", "de-CH", "en"])).toBe("de");
+    expect(preferredLang(["fr", "es"])).toBe("en");
+    expect(preferredLang(["DE"])).toBe("de");
+    expect(preferredLang([])).toBe("en");
   });
-  it("keeps valid values and replaces invalid ones", () => {
+  it("a new state takes the browser language, English note names", () => {
+    browser(["de-DE", "en"]);
+    expect(defaultState().settings).toMatchObject({ lang: "de", naming: "en" });
+    browser(["fr-FR"]);
+    expect(defaultState().settings.lang).toBe("en");
+  });
+  it("without a navigator the default is English", () => {
+    vi.stubGlobal("navigator", undefined);
+    expect(defaultState().settings.lang).toBe("en");
+  });
+  it("keeps valid values and replaces invalid ones; a saved language beats the browser", () => {
+    browser(["de-DE"]);
     const ok = parseImport(JSON.stringify({ version: 2, settings: { lang: "en", naming: "solfege" }, unlocked: {}, cards: {} })) as AppState;
     expect(ok.settings).toMatchObject({ lang: "en", naming: "solfege" });
     const bad = parseImport(JSON.stringify({ version: 2, settings: { lang: "fr", naming: "x" }, unlocked: {}, cards: {} })) as AppState;

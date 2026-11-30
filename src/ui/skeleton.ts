@@ -1,3 +1,4 @@
+import { browserLanguages, preferredLang } from "../core/store";
 /**
  * Placeholder in the shape of the page being opened, shown only when loading the data
  * (IndexedDB) takes longer than SHOW_AFTER_MS – fast starts never flash it.
@@ -21,7 +22,7 @@ const PAGE = `
 export function scheduleSkeleton(root: HTMLElement, hash: string): () => void {
   const timer = setTimeout(() => {
     root.setAttribute("aria-busy", "true");
-    const de = (typeof navigator !== "undefined" ? navigator.language : "de").startsWith("de");
+    const de = preferredLang(browserLanguages()) === "de"; // the same language the new state will get
     root.innerHTML = `<div class="skeleton" role="status" aria-label="${de ? "Lädt …" : "Loading …"}">${hash === "" || hash === "#/" ? HOME : PAGE}</div>`;
   }, SHOW_AFTER_MS);
   return () => {

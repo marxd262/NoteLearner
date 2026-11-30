@@ -46,6 +46,21 @@ export type AppState = {
 export const STORAGE_KEY = "notelearner.v1";
 export const STORAGE_LIMIT = 5_000_000;
 
+/** The first language in the user's preference list that the app speaks (by primary subtag), else English. */
+export function preferredLang(languages: readonly string[]): "de" | "en" {
+  for (const l of languages) {
+    const primary = l.toLowerCase().split("-")[0];
+    if (primary === "de" || primary === "en") return primary;
+  }
+  return "en";
+}
+
+/** The browser's preferred languages, most wanted first; empty outside a browser. */
+export function browserLanguages(): readonly string[] {
+  const nav = typeof navigator !== "undefined" ? navigator : undefined;
+  return nav?.languages?.length ? nav.languages : nav?.language ? [nav.language] : [];
+}
+
 export function defaultState(): AppState {
   return {
     version: 2,
@@ -56,7 +71,7 @@ export function defaultState(): AppState {
       instrumentId: GUITAR_6_STD.id,
       answerInput: "keyboard",
       autoNextBy: { keyboard: { on: false, okMs: 800, badMs: 1500 }, guitar: { on: true, okMs: 1500, badMs: 4000 } },
-      lang: "de",
+      lang: preferredLang(browserLanguages()),
       naming: "en",
       tracker: { auto: true, collapsed: false },
       persistAsked: false,
