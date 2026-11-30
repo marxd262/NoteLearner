@@ -54,15 +54,18 @@ describe("pause during feedback", () => {
 });
 
 describe("focus leaves controls", () => {
-  it("blurs a control after change", () => {
+  it("a control in the type picker keeps focus while it is open and loses it when the picker closes", () => {
     const root = document.createElement("div");
     document.body.replaceChildren(root);
     cleanup = sessionPage("learn")(root, { state: defaultState(), save: vi.fn() });
+    root.querySelector<HTMLButtonElement>(".multi-btn")!.click();
     const box = root.querySelector<HTMLInputElement>("[data-types] input[value='zone']")!;
     box.focus();
     box.checked = true;
     box.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(document.activeElement).not.toBe(box);
+    expect(document.activeElement).toBe(box);
+    document.body.click(); // outside: the picker closes, keys answer again
+    expect(root.querySelector<HTMLElement>(".multi-pop")!.contains(document.activeElement)).toBe(false);
   });
   it("a fretboard mousedown blurs the focused input", () => {
     const input = document.createElement("input");
