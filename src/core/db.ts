@@ -167,9 +167,11 @@ export class IdbStore {
       wrote = true;
     }
 
+    // what this transaction wrote, taken now: a correction made while it runs must still look unsaved afterwards
+    const last = new Map(Object.entries(state.cards).map(([id, c]) => [id, sig(c.attempts.at(-1))]));
     await done(tx);
     this.savedAttempts = counts;
-    this.savedLast = new Map(Object.entries(state.cards).map(([id, c]) => [id, sig(c.attempts.at(-1))]));
+    this.savedLast = last;
     this.savedPhases = phases;
     this.savedState = rowsJson;
     return wrote;

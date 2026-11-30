@@ -63,4 +63,19 @@ describe("guitar data", () => {
     expect(back.cards["c"].attempts).toHaveLength(1);
     expect(back.cards["c"].attempts[0].correct).toBe(false);
   });
+
+  it("a correction made while a save is running is written by the next save", async () => {
+    const db = await IdbStore.open(new IDBFactory());
+    const st = defaultState();
+    st.cards["c"] = { attempts: [{ ts: 1000, ms: 2000, correct: true }], total: 1, wrong: 0, firstSeen: 1000 };
+    await db.save(st);
+    st.cards["c"] = { ...st.cards["c"], attempts: [...st.cards["c"].attempts, { ts: 5000, ms: 2500, correct: false, input: "guitar" }] };
+    const running = db.save(st); // the new attempt is being written …
+    for (let i = 0; i < 3; i++) await Promise.resolve(); // write() has read the state, its transaction is open
+    st.cards["c"] = { ...st.cards["c"], attempts: [st.cards["c"].attempts[0], { ts: 5000, ms: 2500, correct: true, input: "guitar", corrected: true }] };
+    await running; // … and corrected before that write finished
+    await db.save(st);
+    const back = (await db.load())!;
+    expect(back.cards["c"].attempts.at(-1)).toEqual({ ts: 5000, ms: 2500, correct: true, input: "guitar", corrected: true });
+  });
 });
