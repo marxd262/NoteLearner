@@ -1,4 +1,4 @@
-# NoteLearner
+# <img src="logo/notelearner-mark.svg" width="32" height="32" alt=""> NoteLearner
 
 A practice tool for learning the notes on the guitar fretboard. It runs entirely in your browser: no server, no account. Your progress is stored locally in the browser (IndexedDB).
 

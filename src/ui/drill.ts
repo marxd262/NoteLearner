@@ -192,6 +192,7 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       const ok = accepts(pc, at)(midi);
       const res = follow.play(ok);
       if (!ok) {
+        renderCount(res.streak);
         tally = tallyAdd(tally, pc, stringNumber(inst, at));
         $("[data-played]").textContent = td.played(noteText(midi));
         const fret = midi - inst.strings[at];
@@ -208,7 +209,8 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       }
       if (res.reached && ds.auto) {
         const summary = takeSummary();
-        step1Move(1);
+        renderCount(res.streak); // the reached streak, shown until the new note is played
+        step1Move(1, true);
         if (summary) $("[data-status]").textContent = summary;
         return;
       }
@@ -217,13 +219,13 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       renderSeq();
       followArm();
     }
-    function step1Show() {
+    function step1Show(keepCount = false) {
       const item = items[idx];
       const pc = item.notes[0].pc;
       seq = cycleStrings(1, n, ds.stringOrder, idx, rng, seq.at(-1));
       follow = followMode() ? new FollowSequence(seq, ds.autoCycles) : null;
       cleanOnNote = 0;
-      renderCount(0);
+      if (!keepCount) renderCount(0);
       if (follow && autoTimer) {
         clearInterval(autoTimer); // the guitar follows now: clean passes move on, not seconds
         autoTimer = undefined;
@@ -269,7 +271,8 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       } else if (running) jump("delta" in to ? to.delta : 0, 0, "item" in to ? to.item : undefined);
       else if (ds.step <= 5) showIdle("delta" in to ? resumeItem + to.delta : to.item);
     }
-    function step1Move(delta: number) {
+    /** keepCount: the streak that moved on stays visible until the new note is played. */
+    function step1Move(delta: number, keepCount = false) {
       const summary = follow ? takeSummary() : "";
       idx += delta;
       if (idx >= items.length) {
@@ -279,7 +282,7 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       idx = Math.max(0, idx);
       remaining = ds.autoSeconds;
       app.ping?.();
-      step1Show();
+      step1Show(keepCount);
       if (follow) $("[data-status]").innerHTML = `${summary ? `${summary} · ` : ""}${kbd("←")} ${kbd("→")} ${td.switchNote}`;
     }
     function step1Status() {
@@ -325,7 +328,10 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
         board(b.string, step1Marks(b.note.pc)); // step 1 keeps its help on the neck
       }
       posInCycle = b.accent ? 0 : posInCycle + 1;
-      if (b.accent) passStart = beat;
+      if (b.accent) {
+        passStart = beat;
+        if (judging) renderCount(streak); // after a note change the old streak stays visible until here
+      }
       for (const k of results.keys()) if (k < passStart - cycleLen()) results.delete(k);
       resumeItem = b.itemIndex;
       $("[data-note]").textContent = label(b.note.pc, b.note.pref);
@@ -395,10 +401,10 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       runStatus();
       if (ds.auto && ds.step !== 5 && streak >= ds.autoCycles) jump(1, lastBeat + 1); // never rewrite the pass's own last beat
     }
-    function runStatus() {
+    function runStatus(count = true) {
       const keys = `${kbd("Space")} ${td.stops} · ${kbd("←")} ${kbd("→")} ${td.switchNote}`;
       $("[data-status]").innerHTML = keys;
-      renderCount(streak);
+      if (count) renderCount(streak);
     }
     /** "✓ 2 / 3" (clean passes in a row toward auto-advance) and the clean passes on this note; only when judged. */
     function renderCount(inRow: number) {
@@ -478,7 +484,7 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
         streak = 0;
         cleanOnNote = 0;
         cycleFaulty = false;
-        runStatus();
+        runStatus(false);
         if (summary) $("[data-status]").innerHTML = `${summary} · ${$("[data-status]").innerHTML}`;
       }
       metronome.resync(from);

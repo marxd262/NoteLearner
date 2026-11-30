@@ -249,6 +249,15 @@ describe("drill: judging with the metronome", () => {
     expect(count()).toContain("1 fehlerfrei bei diesem Ton");
   });
 
+  it("the full streak stays visible until the next note starts", async () => {
+    const { root, ctx } = await begin((s) => Object.assign(s.settings.drill, { auto: true, autoCycles: 1 }));
+    const row = () => root.querySelector("[data-count] .count-row")!.textContent;
+    play(ctx, root, COUNT_IN_MS + 9 * 500 + 300, right); // the last beat of the first pass is judged
+    expect(row()).toBe("1 / 1");
+    play(ctx, root, 400, right); // the first beat of the next note
+    expect(row()).toBe("0 / 1");
+  });
+
   it("without auto-advance the streak has no target", async () => {
     const { root, ctx } = await begin();
     play(ctx, root, COUNT_IN_MS + 11 * 500, right);
@@ -531,6 +540,17 @@ describe("review fixes: step 1 follows you", () => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     expect(root.querySelector("[data-status]")!.textContent).toContain("Fehler");
     expect(root.querySelector("[data-count] .count-row")!.textContent).toBe("0");
+  });
+
+  it("after the last clean pass the full streak stays until the new note is played", async () => {
+    const { root } = await step1((s) => Object.assign(s.settings.drill, { stringOrder: "original", auto: true, autoCycles: 1 }));
+    const row = () => root.querySelector("[data-count] .count-row")!.textContent;
+    const first = root.querySelector("[data-note]")!.textContent;
+    for (let i = 0; i < 10; i++) pluck(askedStep1(root)!.midi);
+    expect(root.querySelector("[data-note]")!.textContent).not.toBe(first);
+    expect(row()).toBe("1 / 1");
+    pluck(askedStep1(root)!.midi);
+    expect(row()).toBe("0 / 1");
   });
 
   it("a clean pass shows up next to the dots", async () => {

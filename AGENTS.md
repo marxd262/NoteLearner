@@ -32,7 +32,7 @@ npm run dev              # dev server
 | `src/audio/` | Guitar input: device opening (`input.ts`, `open-saved.ts`), YIN pitch detection (`pitch.ts`), pluck/onset tracking with noise gate (`note-tracker.ts`), turning plucks into answers (`guitar-answers.ts`), synthetic test signals (`test-signals.ts`) |
 | `src/ui/` | Pages and widgets. A page is `(root, app) => cleanup`; see the `Page` and `App` types in `main.ts` |
 | `src/styles.css` | The single stylesheet with all design tokens (see below) |
-| `logo/` | SVG marks; `notelearner-mark-mono.svg` is imported with `?raw` by `src/ui/logo.ts` (home mark and favicon) |
+| `logo/` | SVG marks: `notelearner-mark-mono.svg` is imported with `?raw` by `src/ui/logo.ts` (home mark and favicon, recoloured to the accent); `notelearner-mark.svg` is the full-colour mark used in the README |
 
 Logic lives in `core/`, `drill/` and `audio/` with no DOM access, and is tested directly. `ui/` wires it to the DOM.
 

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { defaultState } from "../core/store";
 import { homePage } from "./home";
 import { faviconHref, logoMark } from "./logo";
@@ -37,5 +38,18 @@ describe("logo", () => {
     applyTheme("system");
     expect(document.head.querySelectorAll('link[rel="icon"]')).toHaveLength(1);
     expect(decodeURIComponent(document.head.querySelector<HTMLLinkElement>('link[rel="icon"]')!.href)).toContain("prefers-color-scheme");
+  });
+
+  it("index.html declares an icon, so the browser never requests /favicon.ico before the app sets the real one", () => {
+    const head = readFileSync("index.html", "utf8").split("</head>")[0];
+    expect(head).toMatch(/<link rel="icon"[^>]*href="data:/);
+  });
+
+  it("the app replaces the declared icon instead of adding a second one", () => {
+    document.head.innerHTML = '<link rel="icon" href="data:,">';
+    applyTheme("light");
+    const links = document.head.querySelectorAll<HTMLLinkElement>('link[rel="icon"]');
+    expect(links).toHaveLength(1);
+    expect(decodeURIComponent(links[0].href)).toContain("#2a6db3");
   });
 });

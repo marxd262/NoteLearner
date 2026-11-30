@@ -15,7 +15,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("import validation (review I1)", () => {
+describe("import validation", () => {
   const base = (unlocked: unknown, cards: unknown = {}) =>
     parseImport(JSON.stringify({ version: 1, settings: {}, unlocked: { "gtr6-std": unlocked }, cards })) as AppState;
   it("drops out-of-range indices and always keeps the start set", () => {
@@ -31,7 +31,7 @@ describe("import validation (review I1)", () => {
   });
 });
 
-describe("pause during feedback (review I2)", () => {
+describe("pause during feedback", () => {
   it("resumes with a new card, not the one just answered", () => {
     const state = defaultState();
     state.settings.cardTypes = ["pos2name"];
@@ -53,7 +53,7 @@ describe("pause during feedback (review I2)", () => {
   });
 });
 
-describe("focus leaves controls (review I3)", () => {
+describe("focus leaves controls", () => {
   it("blurs a control after change", () => {
     const root = document.createElement("div");
     document.body.replaceChildren(root);
@@ -74,13 +74,13 @@ describe("focus leaves controls (review I3)", () => {
   });
 });
 
-describe("hidden attribute (re-graded minor 1)", () => {
+describe("hidden attribute", () => {
   it("styles.css enforces [hidden]", () => {
     expect(readFileSync("src/styles.css", "utf8")).toMatch(/\[hidden\]\s*\{\s*display:\s*none\s*!important/);
   });
 });
 
-describe("export (re-graded minor 8)", () => {
+describe("export", () => {
   it("does not revoke the download URL synchronously", () => {
     vi.useFakeTimers();
     const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
