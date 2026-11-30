@@ -44,6 +44,29 @@ export function lockOnTargetDrop(
   return idx.filter((i) => i < start || seatedAtNew(cardIdFor(inst, dir, order[i])));
 }
 
+/**
+ * A target time of `dir` changed. Lower: lock what no longer sits and remember it in `lockedByDrop`.
+ * Raise: give back remembered positions that sit at the new value. Keyboard and guitar targets share one memory.
+ */
+export function applyTargetChange(
+  inst: Instrument,
+  dir: Direction,
+  idx: number[],
+  lockedByDrop: Set<number>,
+  change: "lower" | "raise",
+  seatedAtNew: (cardId: string) => boolean,
+): number[] {
+  if (change === "lower") {
+    const kept = lockOnTargetDrop(inst, dir, idx, seatedAtNew);
+    for (const i of idx) if (!kept.includes(i)) lockedByDrop.add(i);
+    return kept;
+  }
+  const order = unlockOrder(inst);
+  const back = [...lockedByDrop].filter((i) => seatedAtNew(cardIdFor(inst, dir, order[i])));
+  for (const i of back) lockedByDrop.delete(i);
+  return [...new Set([...idx, ...back])].sort((a, b) => a - b);
+}
+
 /** Zone cards follow name→position progress: a zone is free once every position in it is free there. */
 export function unlockedZoneIds(inst: Instrument, name2posIdx: number[]): Set<string> {
   const order = unlockOrder(inst);

@@ -405,6 +405,24 @@ describe("review fixes", () => {
     expect(app.state.unlocked[GUITAR_6_STD.id].name2pos).toContain(idx(0, 5));
   });
 
+  it("lowering the guitar target locks name→position positions that no longer sit; raising it gives them back", () => {
+    const d = deps();
+    const id = `${GUITAR_6_STD.id}:name2pos:0:9`;
+    const start = defaultState().unlocked[GUITAR_6_STD.id].name2pos;
+    const { root, app } = mount(d, (s) => {
+      s.unlocked[GUITAR_6_STD.id].name2pos = [...start, idx(0, 5)].sort((a, b) => a - b);
+      // played in 4 s: sits at a guitar target of 5 s, not at 3 s
+      s.cards[id] = { attempts: [1, 2, 3].map((ts) => ({ ts, ms: 4000, correct: true, input: "guitar" as const })), total: 3, wrong: 0, firstSeen: 1 };
+    });
+    const el = root.querySelector<HTMLInputElement>("[data-target-guitar]")!;
+    el.value = "3";
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(app.state.unlocked[GUITAR_6_STD.id].name2pos).toEqual(start);
+    el.value = "5";
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(app.state.unlocked[GUITAR_6_STD.id].name2pos).toContain(idx(0, 5));
+  });
+
   it("switching to guitar while paused drops a pos2name card", async () => {
     const d = deps();
     const { root } = mount(d, (s) => {

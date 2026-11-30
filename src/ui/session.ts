@@ -1,4 +1,4 @@
-import { buildCards, type Card, cardIdFor, CARD_KINDS, type CardKind, type Direction, type Position, targetFor, unlockOrder } from "../core/cards";
+import { buildCards, type Card, CARD_KINDS, type CardKind, type Direction, type Position, targetFor, unlockOrder } from "../core/cards";
 import { type InputState, parseKey } from "../core/input";
 import { INSTRUMENTS, isNatural, pitchClass, stringNumber } from "../core/instrument";
 import { cardWeight, gapFor, Selector, weakPool } from "../core/select";
@@ -8,7 +8,7 @@ import { listInputs, openInput } from "../audio/input";
 import { positionsFor } from "../audio/pitch";
 import type { GuitarDeps } from "./guitar-test";
 import { getUnlocked } from "../core/store";
-import { lockOnTargetDrop, tryUnlock, unlockedCardIds, unlockedZoneIds } from "../core/unlock";
+import { applyTargetChange, tryUnlock, unlockedCardIds, unlockedZoneIds } from "../core/unlock";
 import { outlook } from "../core/outlook";
 import type { Page } from "../main";
 import { kbd, num, secs } from "./fmt";
@@ -234,17 +234,8 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
         const next = Math.round(Math.min(30, Math.max(0.1, v)) * 1000);
         setGuitarScale({ ...settings.targetMs, [dir]: next }); // guitar times are read against name→position
         const u = getUnlocked(app.state, inst);
-        const seatedAt = (id: string) => isSeated(stats(id), next);
-        if (next < target(dir)) {
-          const kept = lockOnTargetDrop(inst, dir, u[dir], seatedAt);
-          for (const i of u[dir]) if (!kept.includes(i)) lockedByDrop[dir].add(i);
-          u[dir] = kept;
-        } else if (next > target(dir)) {
-          const order = unlockOrder(inst);
-          const back = [...lockedByDrop[dir]].filter((i) => seatedAt(cardIdFor(inst, dir, order[i])));
-          for (const i of back) lockedByDrop[dir].delete(i);
-          u[dir] = [...new Set([...u[dir], ...back])].sort((a, b) => a - b);
-        }
+        if (next !== target(dir))
+          u[dir] = applyTargetChange(inst, dir, u[dir], lockedByDrop[dir], next < target(dir) ? "lower" : "raise", (id) => isSeated(stats(id), next));
         settings.targetMs[dir] = next;
         setGuitarScale(settings.targetMs);
         app.save();
@@ -304,9 +295,16 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     targetGuitar.value = String(settings.targetMs.guitar / 1000);
     targetGuitar.addEventListener("change", () => {
       const v = Number(targetGuitar.value);
+      const before = settings.targetMs.guitar;
       if (Number.isFinite(v) && v > 0) settings.targetMs.guitar = Math.round(Math.min(30, Math.max(0.1, v)) * 1000);
       targetGuitar.value = String(settings.targetMs.guitar / 1000);
       setGuitarScale(settings.targetMs);
+      // guitar answers count for name → position: lock and give back there, like the keyboard target does
+      if (settings.targetMs.guitar !== before) {
+        const u = getUnlocked(app.state, inst);
+        const change = settings.targetMs.guitar < before ? "lower" : "raise";
+        u.name2pos = applyTargetChange(inst, "name2pos", u.name2pos, lockedByDrop.name2pos, change, (id) => isSeated(stats(id), target("name2pos")));
+      }
       app.save();
       renderStatus();
       if (phase === "feedback" && card) renderEval(card.dir);

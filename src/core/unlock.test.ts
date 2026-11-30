@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cardIdFor, unlockOrder } from "./cards";
 import { GUITAR_6_STD } from "./instrument";
-import { initialUnlocked, lockOnTargetDrop, tryUnlock, unlockedCardIds } from "./unlock";
+import { applyTargetChange, initialUnlocked, lockOnTargetDrop, tryUnlock, unlockedCardIds } from "./unlock";
 
 const inst = GUITAR_6_STD;
 const all = () => true;
@@ -43,5 +43,21 @@ describe("lockOnTargetDrop", () => {
   });
   it("keeps everything when all are seated", () => {
     expect(lockOnTargetDrop(inst, "pos2name", ids, all)).toEqual(ids);
+  });
+});
+
+describe("applyTargetChange", () => {
+  const ids = [...Array(14).keys()];
+  const id12 = cardIdFor(inst, "name2pos", unlockOrder(inst)[12]);
+  const id13 = cardIdFor(inst, "name2pos", unlockOrder(inst)[13]);
+  it("lower: locks unseated, keeps the start set, remembers what it locked", () => {
+    const locked = new Set<number>();
+    expect(applyTargetChange(inst, "name2pos", ids, locked, "lower", (id) => id === id12)).toEqual([...u0, 12]);
+    expect([...locked]).toEqual([13]);
+  });
+  it("raise: gives back remembered positions that sit now", () => {
+    const locked = new Set([12, 13]);
+    expect(applyTargetChange(inst, "name2pos", u0, locked, "raise", (id) => id === id13)).toEqual([...u0, 13]);
+    expect([...locked]).toEqual([12]);
   });
 });
