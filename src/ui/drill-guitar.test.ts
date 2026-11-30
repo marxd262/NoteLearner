@@ -665,6 +665,26 @@ describe("cleanup round: drill", () => {
     expect(results(m.root, "right")).toBeGreaterThanOrEqual(1);
   });
 
+  it("switching to keyboard while waiting for the microphone frees Space", async () => {
+    const m = mountOpening();
+    space();
+    m.root.querySelector<HTMLButtonElement>('[data-input-mode] button[data-mode="keyboard"]')!.click();
+    await m.open(); // the late answer is not wanted any more
+    expect(status(m.root)).not.toContain("Warte auf das Mikrofon");
+    space();
+    expect(status(m.root)).toContain("Space stoppt");
+  });
+
+  it("a refused microphone after switching to keyboard does not start the metronome", async () => {
+    const m = mountOpening();
+    space();
+    m.root.querySelector<HTMLButtonElement>('[data-input-mode] button[data-mode="keyboard"]')!.click();
+    await m.fail();
+    play(m.ctx, m.root, COUNT_IN_MS + 500, silent);
+    expect(status(m.root)).not.toContain("Space stoppt");
+    expect(m.root.querySelector("[data-string]")!.textContent).not.toMatch(/Saite d/);
+  });
+
   it("the microphone fails while waiting: the round starts unjudged and says so", async () => {
     const m = mountOpening();
     space();

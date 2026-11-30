@@ -121,6 +121,7 @@ export function createDrillPage(audio: () => AudioContext = () => new AudioConte
       if (app.state.settings.answerInput === m) return;
       app.state.settings.answerInput = m;
       save();
+      if (pendingStart) stop(); // the wait was for the old input: Space starts fresh, nothing starts by itself
       gi.clearError();
       if (m === "guitar") void gi.open();
       else {
