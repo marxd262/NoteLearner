@@ -6,6 +6,9 @@ import { type AppState, defaultState } from "../core/store";
 import { createDrillPage } from "./drill";
 import { sessionPage } from "./session";
 
+// these tests play several seconds of audio frame by frame through pitch detection: ~2 s locally, 3× that on CI runners
+vi.setConfig({ testTimeout: 20_000 });
+
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 const quiet = new Float32Array(2048);
