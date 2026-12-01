@@ -29,6 +29,8 @@ export type Settings = {
   naming: Naming;
   tracker: { auto: boolean; collapsed: boolean };
   persistAsked: boolean;
+  /** Karten and Weak Spots play the note of the place on answers (keyboard input only). */
+  sound: boolean;
   theme: "system" | "light" | "dark";
   drill: DrillSettings;
   /** Audio input for the guitar test page (and later the guitar switch). channel is 1-based. */
@@ -75,6 +77,7 @@ export function defaultState(): AppState {
       naming: "en",
       tracker: { auto: true, collapsed: false },
       persistAsked: false,
+      sound: true,
       theme: "system",
       drill: { step: 1, bpm: 40, stringOrder: "original", auto: false, autoCycles: 3, autoSeconds: 30, step1Metronome: false },
       input: { deviceId: null, deviceLabel: null, channel: 1, gateDb: -50 },
@@ -159,6 +162,7 @@ export function normalizeState(raw: unknown): AppState | { error: string } {
     lang: oneOf(s.lang, ["de", "en"] as const, d.lang),
     naming: oneOf(s.naming, ["en", "de", "solfege"] as const, d.naming),
     persistAsked: s.persistAsked === true,
+    sound: typeof s.sound === "boolean" ? s.sound : d.sound,
     theme: oneOf(s.theme, ["system", "light", "dark"] as const, d.theme),
     tracker: {
       auto: typeof s.tracker?.auto === "boolean" ? s.tracker.auto : d.tracker.auto,

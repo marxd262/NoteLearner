@@ -175,3 +175,15 @@ describe("text2name in settings", () => {
     expect(defaultState().settings.cardTypes).toEqual(["pos2name", "name2pos"]);
   });
 });
+
+describe("sound setting", () => {
+  it("sound setting defaults on and survives normalisation", () => {
+    expect(defaultState().settings.sound).toBe(true);
+    const off = parseImport(JSON.stringify({ version: 2, settings: { sound: false }, unlocked: {}, cards: {} })) as AppState;
+    expect(off.settings.sound).toBe(false);
+    const bad = parseImport(JSON.stringify({ version: 2, settings: { sound: "x" }, unlocked: {}, cards: {} })) as AppState;
+    expect(bad.settings.sound).toBe(true);
+    const missing = parseImport(JSON.stringify({ version: 2, settings: {}, unlocked: {}, cards: {} })) as AppState;
+    expect(missing.settings.sound).toBe(true);
+  });
+});
