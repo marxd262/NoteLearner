@@ -4,7 +4,7 @@ import { createVoice, type Voice } from "./voice";
 import { type InputState, parseKey } from "../core/input";
 import { INSTRUMENTS, isNatural, pitchClass, stringNumber } from "../core/instrument";
 import { cardWeight, gapFor, Selector, weakPool } from "../core/select";
-import { confidence, isSeated, recordAttempt, setGuitarScale } from "../core/stats";
+import { confidence, isSeated, MAX_MS, MAX_MS_PER_PLACE, recordAttempt, setGuitarScale } from "../core/stats";
 import type { GuitarAnswer } from "../audio/guitar-answers";
 import { listInputs, openInput } from "../audio/input";
 import { positionsFor } from "../audio/pitch";
@@ -633,7 +633,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
       const micError = gi.error();
       if (micError && (phase === "idle" || phase === "paused"))
         stage.innerHTML = `<div class="sub">${micError} · <a href="#/fortschritt/gitarre">${tr.session.guitarSetup}</a></div>`;
-      else if (phase === "idle") stage.innerHTML = `<div class="sub">${kbd("Space")} ${tr.session.toStart}</div>`;
+      else if (phase === "idle") stage.innerHTML = `<div class="sub">${pool().length ? `${kbd("Space")} ${tr.session.toStart}` : tr.session.nothingFree}</div>`;
       else if (phase === "paused") stage.innerHTML = `<div class="sub">${tr.session.paused} · ${kbd("Space")} ${tr.session.toResume}</div>`;
       else if (byName(card)) {
         const p = input.pending === 1 ? "♯ _" : input.pending === -1 ? "♭ _" : "?";
@@ -653,7 +653,8 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
       if (c?.dir === "name2pos") return (m) => c.frets.some((f) => inst.strings[c.string] + f === m);
       if (c?.dir === "allnote") {
         const cur = currentString(c);
-        return (m) => c.positions.some((p) => p.string === cur && !found.has(`${p.string}:${p.fret}`) && inst.strings[p.string] + p.fret === m);
+        // a right name anywhere wins the window too (and is then ignored), so a brushed neighbour string does not count
+        return (m) => m % 12 === c.pc || c.positions.some((p) => p.string === cur && !found.has(`${p.string}:${p.fret}`) && inst.strings[p.string] + p.fret === m);
       }
       if (c?.dir === "zone") return (m) => c.positions.some((p) => !found.has(`${p.string}:${p.fret}`) && inst.strings[p.string] + p.fret === m);
       return () => false;
@@ -680,6 +681,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
       silence();
       stopAutoNext();
       const p = pool();
+      if (!p.length) return renderStage(); // nothing free for the chosen kinds: the stage says so
       // a forced repeat must still be unlocked and in an active direction
       const allowed = new Set(kinds().flatMap((k) => [...unlockedIds(k)]));
       card = selector.next(p, (c) => cardWeight(stats(c.id), targetOf(c), Date.now()), (id) => (allowed.has(id) ? byId.get(id) : undefined));
@@ -693,7 +695,8 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
       const ms = via?.ms ?? performance.now() - shownAt;
       lastCorrect = correct;
       app.ping?.();
-      const rec = recordAttempt(stats(card.id), { ts: Date.now(), ms, correct, ...(via ? { input: via.input } : {}) });
+      const maxMs = isArea(card) ? Math.max(MAX_MS, card.positions.length * MAX_MS_PER_PLACE) : MAX_MS;
+      const rec = recordAttempt(stats(card.id), { ts: Date.now(), ms, correct, ...(via ? { input: via.input } : {}) }, maxMs);
       if (rec) app.state.cards[card.id] = rec;
       selector.report(card, correct, gapFor(pool()));
       if (mode === "learn" && (card.dir === "pos2name" || card.dir === "name2pos")) { // text → name unlocks nothing itself

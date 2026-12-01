@@ -641,4 +641,18 @@ describe("Alle Stellen on the guitar, string by string", () => {
     hit(root, 0, 1); // the red place: it was a misdetection
     expect(attempts(app).at(-1)).toMatchObject({ correct: true, corrected: true });
   });
+
+  it("a brushed neighbour string loses the window to a right-name note", async () => {
+    const { root, app } = mount(deps(), onlyE);
+    await start();
+    signal = quiet;
+    tick();
+    signal = tone(hz(55)); // G₃ brushed: fret 15 on low E, outside the card
+    for (let i = 0; i < 4; i++) tick();
+    signal = tone(hz(64)); // the same pluck settles on E₄, a later string's place, inside the 150 ms window
+    for (let i = 0; i < 12; i++) tick();
+    for (const m of [40, 52, 52, 52, 64, 64, 64, 76]) pluck(m);
+    expect(root.querySelectorAll("[data-board] circle.mark.wrong")).toHaveLength(0);
+    expect(attempts(app)[0].correct).toBe(true);
+  });
 });

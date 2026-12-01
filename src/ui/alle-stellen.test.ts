@@ -10,6 +10,7 @@ const NAME_TO_PC = new Map<string, number>();
 for (let pc = 0; pc < 12; pc++) for (const p of ["sharp", "flat"] as const) NAME_TO_PC.set(noteLabel(pc, p, "en"), pc);
 let cleanup: (() => void) | void;
 afterEach(() => {
+  vi.restoreAllMocks();
   cleanup?.();
   cleanup = undefined;
 });
@@ -87,5 +88,35 @@ describe("Alle Stellen by click", () => {
     const { root } = mount("weak");
     key(" ");
     expect(root.querySelector("[data-stage] .sub")!.textContent).toBe("Bund 0–12 · alle Stellen");
+  });
+});
+
+describe("Alle Stellen edge cases", () => {
+  it("a slow answer on a long card is still recorded", () => {
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const { root, app } = mount();
+    key(" ");
+    now = 70_000; // over 60 s, but under 15 s per place
+    places(asked(root)).forEach(([s, f]) => click(root, s, f));
+    expect(attempts(app)).toHaveLength(1);
+    expect(attempts(app)[0].ms).toBe(70_000);
+  });
+
+  it("an answer after walking away is still not recorded", () => {
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const { root, app } = mount();
+    key(" ");
+    now = 200_000;
+    places(asked(root)).forEach(([s, f]) => click(root, s, f));
+    expect(attempts(app)).toHaveLength(0);
+  });
+
+  it("with nothing free, the stage says so and Space does not break", () => {
+    const { root } = mount("learn", (s) => (s.unlocked[GUITAR_6_STD.id].name2pos = []));
+    expect(root.querySelector("[data-stage]")!.textContent).toContain("Für die gewählten Kartenarten ist noch nichts frei");
+    expect(() => key(" ")).not.toThrow();
+    expect(root.querySelector("[data-stage]")!.textContent).toContain("Für die gewählten Kartenarten ist noch nichts frei");
   });
 });

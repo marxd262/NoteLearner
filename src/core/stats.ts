@@ -3,6 +3,8 @@ export type Attempt = { ts: number; ms: number; correct: boolean; input?: "guita
 export type CardStats = { attempts: Attempt[]; total: number; wrong: number; firstSeen: number };
 
 export const MAX_MS = 60_000;
+/** Area cards have many places: they may take this long per place before an answer counts as walked away. */
+export const MAX_MS_PER_PLACE = 15_000;
 export const EMA_ALPHA = 0.3;
 export const MIN_ATTEMPTS_SEATED = 3;
 
@@ -18,8 +20,8 @@ export function setGuitarScale(targetMs: { name2pos: number; guitar: number }): 
 export const effectiveMs = (a: Attempt): number => (a.input === "guitar" ? a.ms * guitarScale : a.ms);
 const DAY_MS = 86_400_000;
 
-export function recordAttempt(s: CardStats | undefined, a: Attempt): CardStats | undefined {
-  if (a.ms > MAX_MS) return s; // walked away mid-question: never pollute the average
+export function recordAttempt(s: CardStats | undefined, a: Attempt, maxMs = MAX_MS): CardStats | undefined {
+  if (a.ms > maxMs) return s; // walked away mid-question: never pollute the average
   return {
     attempts: [...(s?.attempts ?? []), a],
     total: (s?.total ?? 0) + 1,
