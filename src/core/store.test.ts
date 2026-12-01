@@ -167,3 +167,11 @@ describe("card types", () => {
     expect(none.settings.cardTypes).toEqual(["pos2name", "name2pos"]);
   });
 });
+
+describe("text2name in settings", () => {
+  it("text2name is a valid card type in saved and imported settings", () => {
+    const s = parseImport(JSON.stringify({ version: 2, settings: { cardTypes: ["text2name", "zone"] }, unlocked: {}, cards: {} })) as AppState;
+    expect(s.settings.cardTypes).toEqual(["text2name", "zone"]);
+    expect(defaultState().settings.cardTypes).toEqual(["pos2name", "name2pos"]);
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCards, START_COUNT, unlockOrder } from "./cards";
+import { buildCards, CARD_KINDS, START_COUNT, targetFor, unlockOrder } from "./cards";
 import { GUITAR_6_STD, isNatural, pitchClass } from "./instrument";
 
 describe("buildCards", () => {
@@ -10,7 +10,8 @@ describe("buildCards", () => {
   });
   it("scales to a 7-string instrument", () => {
     const seven = { ...GUITAR_6_STD, id: "x", strings: [35, ...GUITAR_6_STD.strings] };
-    expect(buildCards(seven).filter((c) => c.dir !== "zone")).toHaveLength(91 + 84);
+    expect(buildCards(seven).filter((c) => c.dir === "pos2name" || c.dir === "name2pos")).toHaveLength(91 + 84);
+    expect(buildCards(seven).filter((c) => c.dir === "text2name")).toHaveLength(91);
     expect(buildCards(seven).filter((c) => c.dir === "zone")).toHaveLength(60);
   });
   it("accepts fret 0 and 12 for the open-string pitch class", () => {
@@ -40,5 +41,17 @@ describe("unlockOrder", () => {
   });
   it("never repeats a string back to back after the start set", () => {
     for (let i = 13; i < order.length; i++) expect(order[i].string).not.toBe(order[i - 1].string);
+  });
+});
+
+describe("text2name", () => {
+  it("one card per position with the target of position→name", () => {
+    const cards = buildCards(GUITAR_6_STD);
+    const text = cards.filter((c) => c.dir === "text2name");
+    const pos = cards.filter((c) => c.dir === "pos2name");
+    expect(text.map((c) => c.dir === "text2name" && [c.string, c.fret, c.pc])).toEqual(pos.map((c) => c.dir === "pos2name" && [c.string, c.fret, c.pc]));
+    expect(text.every((c) => c.id.startsWith("gtr6-std:text2name:"))).toBe(true);
+    expect(targetFor(text[0], { pos2name: 2500, name2pos: 3000 })).toBe(2500);
+    expect(CARD_KINDS).toEqual(["pos2name", "text2name", "name2pos", "zone"]);
   });
 });

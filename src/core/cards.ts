@@ -1,13 +1,19 @@
 import { type Instrument, isNatural, pitchClass } from "./instrument";
 
 export type Direction = "pos2name" | "name2pos";
-/** Everything that can be asked: the two directions plus zones ("all B in frets 3–6"). */
-export type CardKind = Direction | "zone";
-export const CARD_KINDS: CardKind[] = ["pos2name", "name2pos", "zone"];
+/**
+ * Everything that can be asked: the two directions, text → name (the position named in words, its own statistics,
+ * unlocked with position → name) and zones ("all B in frets 3–6").
+ */
+export type CardKind = Direction | "text2name" | "zone";
+export const CARD_KINDS: CardKind[] = ["pos2name", "text2name", "name2pos", "zone"];
+/** Kinds whose answer is a name: a guitar cannot give it. */
+export const KEYBOARD_ONLY: CardKind[] = ["pos2name", "text2name"];
 export type Position = { string: number; fret: number };
 export type ZoneCard = { id: string; dir: "zone"; pc: number; zone: number; from: number; to: number; positions: Position[] };
 export type Card =
   | { id: string; dir: "pos2name"; string: number; fret: number; pc: number }
+  | { id: string; dir: "text2name"; string: number; fret: number; pc: number }
   | { id: string; dir: "name2pos"; string: number; pc: number; frets: number[] }
   | ZoneCard;
 
@@ -16,7 +22,8 @@ export const ZONES: [number, number][] = [[0, 3], [3, 6], [5, 8], [7, 10], [9, 1
 
 /** Time target of a card: zones get the name→position target once per position to find. */
 export function targetFor(card: Card, targetMs: Record<Direction, number>): number {
-  return card.dir === "zone" ? targetMs.name2pos * card.positions.length : targetMs[card.dir];
+  if (card.dir === "zone") return targetMs.name2pos * card.positions.length;
+  return targetMs[card.dir === "text2name" ? "pos2name" : card.dir];
 }
 
 const ANCHOR_FRETS = [0, 5, 7, 12];
@@ -35,6 +42,8 @@ export function cardIdFor(inst: Instrument, dir: Direction, pos: Position): stri
     : `${inst.id}:name2pos:${pos.string}:${pitchClass(inst, pos.string, pos.fret)}`;
 }
 
+export const textCardId = (inst: Instrument, pos: Position): string => `${inst.id}:text2name:${pos.string}:${pos.fret}`;
+
 export function buildCards(inst: Instrument): Card[] {
   const cards: Card[] = [];
   inst.strings.forEach((_, string) => {
@@ -42,6 +51,7 @@ export function buildCards(inst: Instrument): Card[] {
     for (let fret = 0; fret <= inst.frets; fret++) {
       const pc = pitchClass(inst, string, fret);
       cards.push({ id: cardIdFor(inst, "pos2name", { string, fret }), dir: "pos2name", string, fret, pc });
+      cards.push({ id: textCardId(inst, { string, fret }), dir: "text2name", string, fret, pc });
       byPc.set(pc, [...(byPc.get(pc) ?? []), fret]);
     }
     for (const [pc, frets] of byPc)

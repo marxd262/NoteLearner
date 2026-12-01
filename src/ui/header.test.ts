@@ -196,8 +196,9 @@ describe("cleanup round", () => {
     expect(root.querySelector("[data-progress]")).toBeNull();
     const labels = [...root.querySelectorAll("[data-types] .multi-pop label")].map((l) => l.textContent!.replace(/\s+/g, " ").trim());
     expect(labels[0]).toMatch(/^Bild → Name \(\d+\/78\)/);
-    expect(labels[1]).toMatch(/^Name → Bild \(\d+\/72\)/);
-    expect(labels[2]).toMatch(/^Zone \(\d+\/60\)/);
+    expect(labels[1]).toMatch(/^Text → Name \(\d+\/78\)/);
+    expect(labels[2]).toMatch(/^Name → Bild \(\d+\/72\)/);
+    expect(labels[3]).toMatch(/^Zone \(\d+\/60\)/);
   });
 
   it("the counts follow an unlock", () => {

@@ -3,7 +3,7 @@ import { INSTRUMENTS, stringNumber } from "../core/instrument";
 import { confidence } from "../core/stats";
 import { dayStart, type Interval, totalsByTool } from "../core/practice";
 import { getUnlocked, storageUsage } from "../core/store";
-import { unlockedCardIds, unlockedZoneIds } from "../core/unlock";
+import { unlockedCardIds, unlockedIdsFor } from "../core/unlock";
 import type { Page } from "../main";
 import { durationText, kbd, secs } from "./fmt";
 import { renderFretboard } from "./fretboard";
@@ -46,7 +46,7 @@ export const homePage: Page = (root, app) => {
   const usage = storageUsage(app.state, typeof localStorage !== "undefined" ? localStorage : undefined);
   const inst = INSTRUMENTS.find((i) => i.id === settings.instrumentId) ?? INSTRUMENTS[0];
   const totals = { pos2name: 0, name2pos: 0 };
-  for (const c of buildCards(inst)) if (c.dir !== "zone") totals[c.dir]++;
+  for (const c of buildCards(inst)) if (c.dir === "pos2name" || c.dir === "name2pos") totals[c.dir]++;
   const unlockedAll = DIRS.reduce((n, d) => n + unlockedCardIds(inst, d, getUnlocked(app.state, inst)[d]).size, 0);
   // each mode card ends in a small piece of that mode, all at the same height
   const toolPiece = (r: string) => {
@@ -76,7 +76,7 @@ export const homePage: Page = (root, app) => {
   /** The four shakiest cards of the chosen types; practised ones before ones never answered. */
   const weakChips = () => {
     const u = getUnlocked(app.state, inst);
-    const free = new Set(settings.cardTypes.flatMap((k) => [...(k === "zone" ? unlockedZoneIds(inst, u.name2pos) : unlockedCardIds(inst, k, u[k]))]));
+    const free = new Set(settings.cardTypes.flatMap((k) => [...unlockedIdsFor(inst, k, u)]));
     const conf = (c: Card) => confidence(app.state.cards[c.id], targetFor(c, settings.targetMs));
     const practised = (c: Card) => (app.state.cards[c.id]?.attempts.length ? 0 : 1);
     const chip = (c: Card) => {

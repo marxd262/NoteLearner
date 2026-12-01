@@ -8,7 +8,7 @@ import { listInputs, openInput } from "../audio/input";
 import { positionsFor } from "../audio/pitch";
 import type { GuitarDeps } from "./guitar-test";
 import { getUnlocked } from "../core/store";
-import { applyTargetChange, tryUnlock, unlockedCardIds, unlockedZoneIds } from "../core/unlock";
+import { applyTargetChange, tryUnlock, unlockedIdsFor } from "../core/unlock";
 import { outlook } from "../core/outlook";
 import type { Page } from "../main";
 import { kbd, num, secs } from "./fmt";
@@ -33,7 +33,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     const inst = INSTRUMENTS.find((i) => i.id === settings.instrumentId) ?? INSTRUMENTS[0];
     const allCards = buildCards(inst);
     const byId = new Map(allCards.map((c) => [c.id, c]));
-    const totals: Record<CardKind, number> = { pos2name: 0, name2pos: 0, zone: 0 };
+    const totals: Record<CardKind, number> = { pos2name: 0, text2name: 0, name2pos: 0, zone: 0 };
     for (const c of allCards) totals[c.dir]++;
     const selector = new Selector();
 
@@ -74,11 +74,8 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     /** A₂: the octave as subscript digits, so the result line in mono type stays one tidy run of text. */
     const noteHtml = noteText;
     const dirs = (): Direction[] => kinds().filter((k): k is Direction => k !== "zone");
-    const kindLabel = (k: CardKind) => (k === "zone" ? tr.session.kinds.zone : DIR_LABEL[k]);
-    const unlockedIds = (k: CardKind) => {
-      const u = getUnlocked(app.state, inst);
-      return k === "zone" ? unlockedZoneIds(inst, u.name2pos) : unlockedCardIds(inst, k, u[k]);
-    };
+    const kindLabel = (k: CardKind) => (k === "zone" || k === "text2name" ? tr.session.kinds[k] : DIR_LABEL[k]);
+    const unlockedIds = (k: CardKind) => unlockedIdsFor(inst, k, getUnlocked(app.state, inst));
     const conf = (c: Card) => confidence(stats(c.id), targetOf(c));
     /** A card never answered has no confidence yet: show "–", not 0,00. */
     const confText = (c: Card) => (stats(c.id)?.attempts.length ? num(conf(c), 2) : "–");
@@ -490,7 +487,8 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     }
 
     function renderEval(kind: CardKind) {
-      const dir: Direction = kind === "zone" ? "name2pos" : kind; // zones live on the name→position board
+      // zones live on the name→position board, text → name on the position → name board
+      const dir: Direction = kind === "zone" ? "name2pos" : kind === "text2name" ? "pos2name" : kind;
       const u = getUnlocked(app.state, inst);
       const now = Date.now();
       const p = pool();
@@ -607,7 +605,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
       const rec = recordAttempt(stats(card.id), { ts: Date.now(), ms, correct, ...(via ? { input: via.input } : {}) });
       if (rec) app.state.cards[card.id] = rec;
       selector.report(card, correct, gapFor(pool()));
-      if (mode === "learn" && card.dir !== "zone") {
+      if (mode === "learn" && (card.dir === "pos2name" || card.dir === "name2pos")) { // text → name unlocks nothing itself
         const u = getUnlocked(app.state, inst);
         const dir = card.dir;
         u[dir] = tryUnlock(inst, dir, u[dir], (id) => isSeated(stats(id), target(dir)));
@@ -633,7 +631,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
         for (const pos of card.positions) marks.push({ ...pos, kind: "correct" });
         for (const m of zoneMisses) marks.push({ ...m, kind: "wrong" });
       } else {
-        const right = card.dir === "pos2name" ? [card.fret] : card.frets;
+        const right = card.dir === "name2pos" ? card.frets : [card.fret];
         for (const f of right) marks.push({ string: card.string, fret: f, kind: "correct" });
         if (!correct && clicked) marks.push({ ...clicked, kind: "wrong" });
       }

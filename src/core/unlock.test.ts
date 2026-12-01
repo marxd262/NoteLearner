@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { cardIdFor, unlockOrder } from "./cards";
+import { cardIdFor, textCardId, unlockOrder } from "./cards";
 import { GUITAR_6_STD } from "./instrument";
-import { applyTargetChange, initialUnlocked, lockOnTargetDrop, tryUnlock, unlockedCardIds } from "./unlock";
+import { applyTargetChange, initialUnlocked, lockOnTargetDrop, tryUnlock, unlockedCardIds, unlockedIdsFor, unlockedZoneIds } from "./unlock";
 
 const inst = GUITAR_6_STD;
 const all = () => true;
@@ -59,5 +59,16 @@ describe("applyTargetChange", () => {
     const locked = new Set([12, 13]);
     expect(applyTargetChange(inst, "name2pos", u0, locked, "raise", (id) => id === id13)).toEqual([...u0, 13]);
     expect([...locked]).toEqual([12]);
+  });
+});
+
+describe("unlockedIdsFor", () => {
+  it("text2name follows the pos2name unlocks", () => {
+    const order = unlockOrder(inst);
+    const u = { pos2name: [0, 1, 2], name2pos: [0] };
+    expect(unlockedIdsFor(inst, "text2name", u)).toEqual(new Set([0, 1, 2].map((i) => textCardId(inst, order[i]))));
+    expect(unlockedIdsFor(inst, "text2name", { ...u, pos2name: [0, 1] }).size).toBe(2);
+    expect(unlockedIdsFor(inst, "zone", u)).toEqual(unlockedZoneIds(inst, u.name2pos));
+    expect(unlockedIdsFor(inst, "pos2name", u)).toEqual(unlockedCardIds(inst, "pos2name", u.pos2name));
   });
 });

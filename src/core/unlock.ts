@@ -1,4 +1,4 @@
-import { buildCards, cardIdFor, type Direction, START_COUNT, unlockOrder } from "./cards";
+import { buildCards, cardIdFor, type CardKind, type Direction, START_COUNT, textCardId, unlockOrder } from "./cards";
 import type { Instrument } from "./instrument";
 
 /** Indices into unlockOrder(inst), sorted ascending. */
@@ -76,4 +76,14 @@ export function unlockedZoneIds(inst: Instrument, name2posIdx: number[]): Set<st
       .filter((c) => c.dir === "zone" && c.positions.every((p) => free.has(`${p.string}:${p.fret}`)))
       .map((c) => c.id),
   );
+}
+
+/** Unlocked card ids of any kind: zones follow name → position, text → name follows position → name. */
+export function unlockedIdsFor(inst: Instrument, kind: CardKind, u: Unlocked): Set<string> {
+  if (kind === "zone") return unlockedZoneIds(inst, u.name2pos);
+  if (kind === "text2name") {
+    const order = unlockOrder(inst);
+    return new Set(u.pos2name.map((i) => textCardId(inst, order[i])));
+  }
+  return unlockedCardIds(inst, kind, u[kind]);
 }
