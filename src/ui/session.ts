@@ -16,7 +16,7 @@ import { kbd, num, secs } from "./fmt";
 import { ICON } from "./icons";
 import { currentNaming, label, t } from "./i18n";
 import { type Mark, renderFretboard } from "./fretboard";
-import { attachPopup, cardPopupHtml, heatMarks } from "./heat";
+import { attachPopup, cardPopupHtml, type HeatKind, heatMarks } from "./heat";
 import { createGuitarInput, noteText } from "./guitar-input";
 
 const SPACE_BOUNCE_MS = 400;
@@ -535,14 +535,15 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
         const list = p.map((c) => `<li>${posText(c)} · ${kindLabel(c.dir)} · ${tr.confidence} ${confText(c)}</li>`);
         html = `<div class="outlook"><h2>${tr.session.weakest}</h2><ul>${list.join("")}</ul></div>`;
       }
-      evalEl.innerHTML = `<div class="outlooks">${html}</div><h2>${tr.session.overview(DIR_LABEL[dir])}</h2>`;
-      const marks = heatMarks(inst, dir, app.state).map((m) =>
+      const board: HeatKind = kind === "text2name" ? "text2name" : dir; // text → name shows its own learning state
+      evalEl.innerHTML = `<div class="outlooks">${html}</div><h2>${tr.session.overview(kindLabel(board))}</h2>`;
+      const marks = heatMarks(inst, board, app.state).map((m) =>
         ringAt && m.string === ringAt.string && m.fret === ringAt.fret ? { ...m, ring: true } : m,
       );
       evalEl.append(
         renderFretboard(inst, {
           marks,
-          onMarkHover: (m, ev) => (m ? popup.show(ev, `${dir}:${m.string}:${m.fret}`, () => cardPopupHtml(inst, dir, m, app.state)) : popup.hide()),
+          onMarkHover: (m, ev) => (m ? popup.show(ev, `${board}:${m.string}:${m.fret}`, () => cardPopupHtml(inst, board, m, app.state)) : popup.hide()),
         }),
       );
     }

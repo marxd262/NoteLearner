@@ -90,6 +90,17 @@ describe("text → name in Karten", () => {
     expect(seen).toEqual(new Set(["string", "fret"]));
   });
 
+  it("after a text → name answer the overview shows the text → name board", () => {
+    const { root } = mount("learn", unlockOrder(GUITAR_6_STD).findIndex((p) => p.fret > 0));
+    key(" ");
+    answer(root, true);
+    const heads = [...root.querySelectorAll("[data-eval] h2")].map((h) => h.textContent);
+    expect(heads.at(-1)).toContain("Text → Name");
+    // the one answered text card is coloured by its own result; position → name was never answered
+    const coloured = [...root.querySelectorAll("[data-eval] circle.mark.heat")].filter((m) => m.outerHTML.includes("hsl("));
+    expect(coloured).toHaveLength(1);
+  });
+
   it("Weak Spots with only text → name asks text → name cards", () => {
     const { root } = mount("weak");
     key(" ");
