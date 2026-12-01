@@ -83,4 +83,12 @@ describe("voice player", () => {
     expect(sources[0].stopped).not.toBeNull();
     expect(ctx.close).toHaveBeenCalled();
   });
+
+  it("a browser without audio stays silent instead of breaking the page", () => {
+    const voice = createVoice(() => { throw new Error("no AudioContext"); });
+    expect(() => voice.play(0, 0)).not.toThrow();
+    expect(() => voice.play(1, 2)).not.toThrow();
+    expect(() => voice.stop()).not.toThrow();
+    expect(() => voice.dispose()).not.toThrow();
+  });
 });

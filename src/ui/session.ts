@@ -1,5 +1,6 @@
 import { buildCards, type Card, CARD_KINDS, KEYBOARD_ONLY, type CardKind, type Direction, type Position, targetFor, unlockOrder } from "../core/cards";
 import { textPrompt } from "./text-prompt";
+import { createVoice, type Voice } from "./voice";
 import { type InputState, parseKey } from "../core/input";
 import { INSTRUMENTS, isNatural, pitchClass, stringNumber } from "../core/instrument";
 import { cardWeight, gapFor, Selector, weakPool } from "../core/select";
@@ -25,9 +26,14 @@ const ALL_NAMES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
 type Phase = "idle" | "asking" | "feedback" | "paused";
 
-export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = {}): Page {
+/** A wrong click is heard first, the asked place right after it. */
+const RIGHT_TONE_DELAY_MS = 400;
+
+export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & { voice?: Voice } = {}): Page {
   const d: GuitarDeps = { openInput, listInputs, raf: (cb) => requestAnimationFrame(cb), caf: (id) => cancelAnimationFrame(id), ...deps };
   return (root, app) => {
+    const voice = deps.voice ?? createVoice();
+    let rightToneTimer: ReturnType<typeof setTimeout> | undefined;
     const tr = t();
     const DIR_LABEL = tr.dir;
     const settings = app.state.settings;
@@ -73,6 +79,16 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
       const playable = settings.cardTypes.filter((k) => !KEYBOARD_ONLY.includes(k));
       return playable.length ? playable : ["name2pos"];
     };
+    /** The note of a place, keyboard input only (a guitar's microphone would hear it) and when switched on. */
+    const tone = (s: number, f: number) => {
+      if (settings.sound && !guitar()) voice.play(s, f);
+    };
+    /** Nothing rings into the next question: fade out and drop a pending "right note". */
+    const silence = () => {
+      clearTimeout(rightToneTimer);
+      rightToneTimer = undefined;
+      voice.stop();
+    };
     /** Position → name and text → name: the answer is a name (keyboard or name buttons). */
     const byName = (c?: Card): c is Extract<Card, { dir: "pos2name" | "text2name" }> => c?.dir === "pos2name" || c?.dir === "text2name";
     /** A₂: the octave as subscript digits, so the result line in mono type stays one tidy run of text. */
@@ -116,6 +132,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
               <label class="settings-check"><input type="checkbox" data-autonext> ${tr.session.autoOn}</label>
               <label>${tr.session.autoOk}<span><input type="number" min="0.5" max="10" step="0.1" data-auto-ok> s</span></label>
               <label>${tr.session.autoBad}<span><input type="number" min="0.5" max="10" step="0.1" data-auto-bad> s</span></label>
+              <label class="settings-check"><input type="checkbox" data-sound> ${tr.session.soundOn}</label>
               ${mode === "weak" ? `<h2>${tr.session.titleWeak}</h2><label>${tr.session.count}<span><input type="number" min="5" step="1" data-weakn></span></label>` : ""}
             </div>
           </span>
@@ -165,6 +182,13 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
       autoBad.value = String(auto().badMs / 1000);
     };
     renderAutoControls();
+    const soundBox = $<HTMLInputElement>("[data-sound]");
+    soundBox.checked = settings.sound;
+    soundBox.addEventListener("change", () => {
+      settings.sound = soundBox.checked;
+      app.save();
+      if (!settings.sound) silence();
+    });
     autoNext.addEventListener("change", () => {
       auto().on = autoNext.checked;
       app.save();
@@ -365,6 +389,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
       if (settings.answerInput === m) return;
       const running = phase === "asking" || phase === "feedback";
       settings.answerInput = m;
+      if (m === "guitar") silence();
       app.save();
       if (m === "keyboard") gi.close();
       else if (!running) void withMic(() => {}); // level, gate and tuner work before the first question
@@ -468,6 +493,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
         zoneMisses.push({ string: s, fret: f });
         marks.push({ string: s, fret: f, kind: "wrong" });
       }
+      tone(s, f);
       if (found.size === card.positions.length) answer(zoneMisses.length === 0, "");
       else renderBoard();
     }
@@ -595,6 +621,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     }
 
     function nextQuestion() {
+      silence();
       stopAutoNext();
       const p = pool();
       // a forced repeat must still be unlocked and in an active direction
@@ -625,6 +652,15 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
       lastCorrected = false;
       showResult(correct, ms, given, clicked, !!via);
       startAutoNext(correct);
+      if (!via) answerTone(card, correct, clicked);
+    }
+    /** Name answers sound the asked place; a click sounds itself and, when wrong, the asked place 0.4 s later. */
+    function answerTone(c: Card, correct: boolean, clicked?: { string: number; fret: number }) {
+      if (byName(c)) return tone(c.string, c.fret);
+      if (c.dir !== "name2pos" || !clicked) return;
+      tone(clicked.string, clicked.fret);
+      if (!correct && settings.sound && !guitar())
+        rightToneTimer = setTimeout(() => tone(c.string, Math.min(...c.frets)), RIGHT_TONE_DELAY_MS);
     }
 
     /** Marks, result line and evaluation for the answer just given or corrected. */
@@ -710,6 +746,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     }
 
     function pause() {
+      silence();
       gi.disarm();
       stopAutoNext();
       app.pauseTracking?.();
@@ -766,6 +803,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     }
 
     function end() {
+      silence();
       gi.disarm();
       stopAutoNext();
       app.pauseTracking?.();
@@ -790,6 +828,8 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
 
     return () => {
       disposed = true;
+      clearTimeout(rightToneTimer);
+      voice.dispose();
       gi.dispose();
       stopAutoNext();
       window.removeEventListener("keydown", onKey);

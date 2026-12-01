@@ -28,8 +28,15 @@ export function createVoice(audio: () => AudioContext = () => new AudioContext()
     current = null;
   }
 
+  let unavailable = false;
   function play(string: number, fret: number) {
-    ctx ??= audio();
+    if (unavailable) return;
+    try {
+      ctx ??= audio();
+    } catch {
+      unavailable = true; // no Web Audio here: the answers work, they just stay silent
+      return;
+    }
     void ctx.resume?.();
     const key = `${string}:${fret}`;
     let buf = cache.get(key);
