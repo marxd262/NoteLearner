@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderNote } from "./guitar-voice";
+import { biquadGainDb, renderNote } from "./guitar-voice";
 import { yin } from "./pitch";
 
 const OPEN = [40, 45, 50, 55, 59, 64];
@@ -69,5 +69,13 @@ describe("guitar voice", () => {
 
   it("is deterministic", () => {
     expect(renderNote(2, 7, 44100)).toEqual(renderNote(2, 7, 44100));
+  });
+
+  it("the box filters behave like Web Audio's BiquadFilterNode, which the approved prototype used", () => {
+    // high-pass and low-pass read Q in dB there: Q 0.707 → linear 10^(0.707/20), +0.71 dB at the cutoff
+    expect(biquadGainDb({ type: "lp", f: 2267.071, q: 0.707, g: 0 }, 2267.071, 44100)).toBeCloseTo(0.707, 1);
+    expect(biquadGainDb({ type: "hp", f: 95.026, q: 0.707, g: 0 }, 95.026, 44100)).toBeCloseTo(0.707, 1);
+    // peaking reads Q linearly: exactly the gain at the centre
+    expect(biquadGainDb({ type: "peak", f: 2556.175, q: 0.493, g: 18.168 }, 2556.175, 44100)).toBeCloseTo(18.168, 1);
   });
 });

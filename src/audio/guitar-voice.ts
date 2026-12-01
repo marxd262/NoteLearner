@@ -18,7 +18,7 @@ const DECAY = {
 };
 const DRY_PEAK = 0.221; // level of the dry recording the drive was measured at
 const DRIVE = 6;
-type Biquad = { type: "hp" | "lp" | "peak"; f: number; q: number; g: number };
+export type Biquad = { type: "hp" | "lp" | "peak"; f: number; q: number; g: number };
 const BOX: Biquad[] = [
   { type: "hp", f: 95.026, q: 0.707, g: 0 },
   { type: "lp", f: 2267.071, q: 0.707, g: 0 },
@@ -106,13 +106,27 @@ function pluck(freq: number, sr: number, string: number, fret: number, n: number
   return out;
 }
 
-/** RBJ cookbook biquad, the same formulas as Web Audio's BiquadFilterNode, applied in place. */
-function biquad(x: Float32Array, sr: number, { type, f, q, g }: Biquad) {
-  const w0 = (2 * Math.PI * f) / sr, cw = Math.cos(w0), al = Math.sin(w0) / (2 * q), A = 10 ** (g / 40);
-  let b0: number, b1: number, b2: number, a0: number, a1: number, a2: number;
-  if (type === "hp") [b0, b1, b2, a0, a1, a2] = [(1 + cw) / 2, -(1 + cw), (1 + cw) / 2, 1 + al, -2 * cw, 1 - al];
-  else if (type === "lp") [b0, b1, b2, a0, a1, a2] = [(1 - cw) / 2, 1 - cw, (1 - cw) / 2, 1 + al, -2 * cw, 1 - al];
-  else [b0, b1, b2, a0, a1, a2] = [1 + al * A, -2 * cw, 1 - al * A, 1 + al / A, -2 * cw, 1 - al / A];
+/** RBJ cookbook coefficients with the semantics of Web Audio's BiquadFilterNode (as heard in the approved prototype). */
+function coefficients({ type, f, q, g }: Biquad, sr: number): [number, number, number, number, number, number] {
+  // Web Audio reads Q in dB for high-/low-pass and linearly for peaking; the approved prototype played through it
+  const qLin = type === "peak" ? q : 10 ** (q / 20);
+  const w0 = (2 * Math.PI * f) / sr, cw = Math.cos(w0), al = Math.sin(w0) / (2 * qLin), A = 10 ** (g / 40);
+  if (type === "hp") return [(1 + cw) / 2, -(1 + cw), (1 + cw) / 2, 1 + al, -2 * cw, 1 - al];
+  if (type === "lp") return [(1 - cw) / 2, 1 - cw, (1 - cw) / 2, 1 + al, -2 * cw, 1 - al];
+  return [1 + al * A, -2 * cw, 1 - al * A, 1 + al / A, -2 * cw, 1 - al / A];
+}
+
+/** Gain in dB of one box filter at a frequency (for tests and checks). */
+export function biquadGainDb(b: Biquad, at: number, sr: number): number {
+  const [b0, b1, b2, a0, a1, a2] = coefficients(b, sr);
+  const w = (2 * Math.PI * at) / sr;
+  const num = Math.hypot(b0 + b1 * Math.cos(w) + b2 * Math.cos(2 * w), b1 * Math.sin(w) + b2 * Math.sin(2 * w));
+  const den = Math.hypot(a0 + a1 * Math.cos(w) + a2 * Math.cos(2 * w), a1 * Math.sin(w) + a2 * Math.sin(2 * w));
+  return 20 * Math.log10(num / den);
+}
+
+function biquad(x: Float32Array, sr: number, b: Biquad) {
+  const [b0, b1, b2, a0, a1, a2] = coefficients(b, sr);
   let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
   for (let i = 0; i < x.length; i++) {
     const y = (b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
