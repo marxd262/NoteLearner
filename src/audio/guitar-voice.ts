@@ -61,7 +61,7 @@ function loopFilter(freq: number, sr: number, wound: boolean) {
 }
 
 /** The plucked string: a single delay loop tuned by a first-order allpass (fractional part in [0.418, 1.418)). */
-function pluck(freq: number, sr: number, string: number, fret: number, n: number): Float32Array {
+function pluck(freq: number, sr: number, string: number, fret: number, n: number): Float32Array<ArrayBuffer> {
   const { b, c } = loopFilter(freq, sr, string < 3);
   const P = sr / freq - onePoleDelay(c, (2 * Math.PI * freq) / sr);
   const N = Math.floor(P - 0.418);
@@ -125,7 +125,7 @@ function biquad(x: Float32Array, sr: number, { type, f, q, g }: Biquad) {
 }
 
 /** The note at a place (string 0 = low E), ready to play: 2.2 s, peak roughly 0.5–0.9. */
-export function renderNote(string: number, fret: number, sampleRate: number): Float32Array {
+export function renderNote(string: number, fret: number, sampleRate: number): Float32Array<ArrayBuffer> {
   const freq = 440 * 2 ** ((OPEN[string] + fret - 69) / 12);
   const x = pluck(freq, sampleRate, string, fret, Math.round(DURATION_S * sampleRate));
   const pre = DRY_PEAK / 0.8; // the drive was measured at the dry recording's level
