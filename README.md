@@ -3,7 +3,7 @@
 A practice tool for learning the notes on the guitar fretboard. It runs entirely in your browser: no server, no account. Your progress is stored locally in the browser (IndexedDB).
 
 - **Drill**: six steps with a metronome. Find one note on every string, play it in time, then with sharps and flats, in pairs and without pauses. Click a note of the current round or use ← → to switch.
-- **Cards**: position → name and name → position, with new notes unlocked step by step.
+- **Cards**: position → name, text → name (the position in words, like "string 3 · fret 5") and name → position, with new notes unlocked step by step. Several ways to ask the same note build more paths to it in memory.
 - **Weak Spots**: practises the spots where you are slowest or make the most mistakes.
 - **Progress**: heatmap, practice time, history and an overview of your data.
 - **Guitar input** (optional): play your real guitar instead of using the keyboard, through an audio interface or a USB device (tested with a Line 6 Helix LT). It includes a noise gate, a tuner and a test page under *Progress › Guitar*. In the drill the app judges every beat and shows what you played.
