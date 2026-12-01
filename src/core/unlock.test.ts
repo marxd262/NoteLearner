@@ -72,3 +72,11 @@ describe("unlockedIdsFor", () => {
     expect(unlockedIdsFor(inst, "pos2name", u)).toEqual(unlockedCardIds(inst, "pos2name", u.pos2name));
   });
 });
+
+describe("allnote unlocks", () => {
+  it("allnote is free only when all its places are free in name→position", () => {
+    const all = [...unlockOrder(inst).keys()];
+    expect(unlockedIdsFor(inst, "allnote", { pos2name: u0, name2pos: all }).size).toBe(12);
+    expect(unlockedIdsFor(inst, "allnote", { pos2name: all, name2pos: u0 }).size).toBe(0);
+  });
+});

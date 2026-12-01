@@ -187,3 +187,10 @@ describe("sound setting", () => {
     expect(missing.settings.sound).toBe(true);
   });
 });
+
+describe("allnote in settings", () => {
+  it("allnote is a valid card type in imports", () => {
+    const s = parseImport(JSON.stringify({ version: 2, settings: { cardTypes: ["allnote", "zone"] }, unlocked: {}, cards: {} })) as AppState;
+    expect(s.settings.cardTypes).toEqual(["zone", "allnote"]);
+  });
+});

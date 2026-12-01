@@ -1,4 +1,4 @@
-import { buildCards, type Card, cardIdFor, type Direction, targetFor, unlockOrder } from "../core/cards";
+import { buildCards, type Card, cardIdFor, type Direction, targetFor, unlockOrder , isArea } from "../core/cards";
 import { INSTRUMENTS, stringNumber } from "../core/instrument";
 import { confidence } from "../core/stats";
 import { dayStart, type Interval, totalsByTool } from "../core/practice";
@@ -80,7 +80,7 @@ export const homePage: Page = (root, app) => {
     const conf = (c: Card) => confidence(app.state.cards[c.id], targetFor(c, settings.targetMs));
     const practised = (c: Card) => (app.state.cards[c.id]?.attempts.length ? 0 : 1);
     const chip = (c: Card) => {
-      const where = c.dir === "zone" ? `${c.from}–${c.to}` : String(stringNumber(inst, c.string));
+      const where = isArea(c) ? `${c.from}–${c.to}` : String(stringNumber(inst, c.string));
       return `<span class="chip">${label(c.pc, "sharp")} · ${where}</span>`;
     };
     // a chip names a spot (note on a string), so frets 0/12 and both directions collapse into the weakest one

@@ -52,6 +52,23 @@ describe("text2name", () => {
     expect(text.map((c) => c.dir === "text2name" && [c.string, c.fret, c.pc])).toEqual(pos.map((c) => c.dir === "pos2name" && [c.string, c.fret, c.pc]));
     expect(text.every((c) => c.id.startsWith("gtr6-std:text2name:"))).toBe(true);
     expect(targetFor(text[0], { pos2name: 2500, name2pos: 3000 })).toBe(2500);
-    expect(CARD_KINDS).toEqual(["pos2name", "text2name", "name2pos", "zone"]);
+    expect(CARD_KINDS).toEqual(["pos2name", "text2name", "name2pos", "zone", "allnote"]);
+  });
+});
+
+describe("allnote", () => {
+  it("12 cards over frets 0–12 with every place of the note", () => {
+    const all = buildCards(GUITAR_6_STD).filter((c) => c.dir === "allnote");
+    expect(all).toHaveLength(12);
+    for (const c of all) {
+      if (c.dir !== "allnote") continue;
+      expect(c.id).toBe(`gtr6-std:allnote:${c.pc}`);
+      const want: string[] = [];
+      for (let s = 0; s < 6; s++) for (let f = 0; f <= 12; f++) if (pitchClass(GUITAR_6_STD, s, f) === c.pc) want.push(`${s}:${f}`);
+      expect(c.positions.map((p) => `${p.string}:${p.fret}`).sort()).toEqual(want.sort());
+      expect([c.from, c.to]).toEqual([0, 12]);
+      expect(targetFor(c, { pos2name: 2000, name2pos: 3000 })).toBe(3000 * want.length);
+    }
+    expect(CARD_KINDS.at(-1)).toBe("allnote");
   });
 });

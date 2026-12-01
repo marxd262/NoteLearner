@@ -67,20 +67,20 @@ export function applyTargetChange(
   return [...new Set([...idx, ...back])].sort((a, b) => a - b);
 }
 
-/** Zone cards follow name→position progress: a zone is free once every position in it is free there. */
-export function unlockedZoneIds(inst: Instrument, name2posIdx: number[]): Set<string> {
+/** Area cards follow name→position progress: a zone (or a whole note) is free once every position in it is free there. */
+export function unlockedZoneIds(inst: Instrument, name2posIdx: number[], kind: "zone" | "allnote" = "zone"): Set<string> {
   const order = unlockOrder(inst);
   const free = new Set(name2posIdx.map((i) => `${order[i].string}:${order[i].fret}`));
   return new Set(
     buildCards(inst)
-      .filter((c) => c.dir === "zone" && c.positions.every((p) => free.has(`${p.string}:${p.fret}`)))
+      .filter((c) => c.dir === kind && c.positions.every((p) => free.has(`${p.string}:${p.fret}`)))
       .map((c) => c.id),
   );
 }
 
 /** Unlocked card ids of any kind: zones follow name → position, text → name follows position → name. */
 export function unlockedIdsFor(inst: Instrument, kind: CardKind, u: Unlocked): Set<string> {
-  if (kind === "zone") return unlockedZoneIds(inst, u.name2pos);
+  if (kind === "zone" || kind === "allnote") return unlockedZoneIds(inst, u.name2pos, kind);
   if (kind === "text2name") {
     const order = unlockOrder(inst);
     return new Set(u.pos2name.map((i) => textCardId(inst, order[i])));

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildCards, type Card, cardGroup, targetFor, unlockOrder, ZONES } from "./cards";
+import { buildCards, type Card, cardGroup, targetFor, unlockOrder, ZONES , type ZoneCard } from "./cards";
 import { GUITAR_6_STD, pitchClass } from "./instrument";
 import { initialUnlocked, unlockedZoneIds } from "./unlock";
 
 const inst = GUITAR_6_STD;
-const zoneCards = () => buildCards(inst).filter((c): c is Extract<Card, { dir: "zone" }> => c.dir === "zone");
+const zoneCards = () => buildCards(inst).filter((c): c is ZoneCard => c.dir === "zone");
 
 describe("zone cards", () => {
   it("12 notes × 5 zones, each with every position of its note inside the zone", () => {

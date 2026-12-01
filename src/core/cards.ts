@@ -5,12 +5,14 @@ export type Direction = "pos2name" | "name2pos";
  * Everything that can be asked: the two directions, text → name (the position named in words, its own statistics,
  * unlocked with position → name) and zones ("all B in frets 3–6").
  */
-export type CardKind = Direction | "text2name" | "zone";
-export const CARD_KINDS: CardKind[] = ["pos2name", "text2name", "name2pos", "zone"];
+export type CardKind = Direction | "text2name" | "zone" | "allnote";
+export const CARD_KINDS: CardKind[] = ["pos2name", "text2name", "name2pos", "zone", "allnote"];
 /** Kinds whose answer is a name: a guitar cannot give it. */
 export const KEYBOARD_ONLY: CardKind[] = ["pos2name", "text2name"];
 export type Position = { string: number; fret: number };
-export type ZoneCard = { id: string; dir: "zone"; pc: number; zone: number; from: number; to: number; positions: Position[] };
+/** An area card: every place of a note in a range of frets — a zone, or the whole neck up to fret 12 ("allnote", zone −1). */
+export type ZoneCard = { id: string; dir: "zone" | "allnote"; pc: number; zone: number; from: number; to: number; positions: Position[] };
+export const isArea = (c: Card | undefined): c is ZoneCard => c?.dir === "zone" || c?.dir === "allnote";
 export type Card =
   | { id: string; dir: "pos2name"; string: number; fret: number; pc: number }
   | { id: string; dir: "text2name"; string: number; fret: number; pc: number }
@@ -22,7 +24,7 @@ export const ZONES: [number, number][] = [[0, 3], [3, 6], [5, 8], [7, 10], [9, 1
 
 /** Time target of a card: zones get the name→position target once per position to find. */
 export function targetFor(card: Card, targetMs: Record<Direction, number>): number {
-  if (card.dir === "zone") return targetMs.name2pos * card.positions.length;
+  if (isArea(card)) return targetMs.name2pos * card.positions.length;
   return targetMs[card.dir === "text2name" ? "pos2name" : card.dir];
 }
 
@@ -33,7 +35,7 @@ export function groupKey(string: number, pc: number): string {
 }
 
 export function cardGroup(card: Card): string {
-  return card.dir === "zone" ? `zone:${card.zone}:${card.pc}` : groupKey(card.string, card.pc);
+  return isArea(card) ? `${card.dir}:${card.zone}:${card.pc}` : groupKey(card.string, card.pc);
 }
 
 export function cardIdFor(inst: Instrument, dir: Direction, pos: Position): string {
@@ -67,6 +69,14 @@ export function buildCards(inst: Instrument): Card[] {
       if (positions.length) cards.push({ id: `${inst.id}:zone:${zone}:${pc}`, dir: "zone", pc, zone, from, to, positions });
     }
   });
+  const top = Math.min(12, inst.frets); // all of a note: every place on frets 0–12
+  for (let pc = 0; pc < 12; pc++) {
+    const positions: Position[] = [];
+    inst.strings.forEach((_, string) => {
+      for (let fret = 0; fret <= top; fret++) if (pitchClass(inst, string, fret) === pc) positions.push({ string, fret });
+    });
+    cards.push({ id: `${inst.id}:allnote:${pc}`, dir: "allnote", pc, zone: -1, from: 0, to: top, positions });
+  }
   return cards;
 }
 

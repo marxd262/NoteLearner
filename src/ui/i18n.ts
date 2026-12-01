@@ -96,7 +96,8 @@ const de = {
     whenIn: (n: number) => `Voraussichtlich in ca. ${n} Antworten`,
     weakest: "Schwächste Karten",
     types: "Kartentypen",
-    kinds: { zone: "Zone", text2name: "Text → Name" },
+    kinds: { zone: "Zone", text2name: "Text → Name", allnote: "Alle Stellen" },
+    allRange: "Bund 0–12 · alle Stellen",
     textPrompt: {
       stringFirst: (k: number, f: number) => `Saite ${k} · Bund ${f}`,
       fretFirst: (k: number, f: number) => `Bund ${f} · Saite ${k}`,
@@ -411,7 +412,8 @@ const en: Dict = {
     whenIn: (n) => `Estimate: about ${n} more answers`,
     weakest: "Weakest cards",
     types: "Card types",
-    kinds: { zone: "Zone", text2name: "Text → Name" },
+    kinds: { zone: "Zone", text2name: "Text → Name", allnote: "All of Note" },
+    allRange: "Frets 0–12 · every place",
     textPrompt: {
       stringFirst: (k, f) => `String ${k} · fret ${f}`,
       fretFirst: (k, f) => `Fret ${f} · string ${k}`,

@@ -1,4 +1,4 @@
-import { buildCards, type Card, CARD_KINDS, KEYBOARD_ONLY, type CardKind, type Direction, type Position, targetFor, unlockOrder } from "../core/cards";
+import { buildCards, type Card, CARD_KINDS, isArea, KEYBOARD_ONLY, type CardKind, type Direction, type Position, targetFor, unlockOrder } from "../core/cards";
 import { textPrompt } from "./text-prompt";
 import { createVoice, type Voice } from "./voice";
 import { type InputState, parseKey } from "../core/input";
@@ -43,7 +43,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
     const inst = INSTRUMENTS.find((i) => i.id === settings.instrumentId) ?? INSTRUMENTS[0];
     const allCards = buildCards(inst);
     const byId = new Map(allCards.map((c) => [c.id, c]));
-    const totals: Record<CardKind, number> = { pos2name: 0, text2name: 0, name2pos: 0, zone: 0 };
+    const totals: Record<CardKind, number> = { pos2name: 0, text2name: 0, name2pos: 0, zone: 0, allnote: 0 };
     for (const c of allCards) totals[c.dir]++;
     const selector = new Selector();
 
@@ -100,7 +100,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
     /** A₂: the octave as subscript digits, so the result line in mono type stays one tidy run of text. */
     const noteHtml = noteText;
     const dirs = (): Direction[] => kinds().filter((k): k is Direction => k === "pos2name" || k === "name2pos");
-    const kindLabel = (k: CardKind) => (k === "zone" || k === "text2name" ? tr.session.kinds[k] : DIR_LABEL[k]);
+    const kindLabel = (k: CardKind) => (k === "zone" || k === "text2name" || k === "allnote" ? tr.session.kinds[k] : DIR_LABEL[k]);
     const unlockedIds = (k: CardKind) => unlockedIdsFor(inst, k, getUnlocked(app.state, inst));
     const conf = (c: Card) => confidence(stats(c.id), targetOf(c));
     /** A card never answered has no confidence yet: show "–", not 0,00. */
@@ -524,7 +524,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
     }
 
     function posText(c: Card): string {
-      if (c.dir === "zone") return `${label(c.pc, "sharp")} · ${tr.session.zoneRange(c.from, c.to)}`;
+      if (isArea(c)) return `${label(c.pc, "sharp")} · ${tr.session.zoneRange(c.from, c.to)}`;
       const where = byName(c) ? tr.stringFret(stringNumber(inst, c.string), c.fret) : tr.string(stringNumber(inst, c.string));
       return `${label(c.pc, "sharp")} (${where})`;
     }
@@ -532,7 +532,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
     function renderEval(kind: CardKind) {
       evaluated = true;
       // zones live on the name→position board, text → name on the position → name board
-      const dir: Direction = kind === "zone" ? "name2pos" : kind === "text2name" ? "pos2name" : kind;
+      const dir: Direction = kind === "zone" || kind === "allnote" ? "name2pos" : kind === "text2name" ? "pos2name" : kind;
       const u = getUnlocked(app.state, inst);
       const now = Date.now();
       const p = pool();
@@ -602,8 +602,9 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
         const p = input.pending === 1 ? "♯ _" : input.pending === -1 ? "♭ _" : "?";
         const ask = card.dir === "text2name" ? `<div class="prompt" data-prompt>${prompt}</div>` : "";
         stage.innerHTML = `${ask}<div class="big">${phase === "asking" ? p : label(card.pc, "sharp")}</div>`;
-      } else if (card?.dir === "zone") {
-        stage.innerHTML = `<div class="big">${spelling}</div><div class="sub">${tr.session.zoneRange(card.from, card.to)}</div>`;
+      } else if (isArea(card)) {
+        const where = card.dir === "allnote" ? tr.session.allRange : tr.session.zoneRange(card.from, card.to);
+        stage.innerHTML = `<div class="big">${spelling}</div><div class="sub">${where}</div>`;
       } else if (card) {
         stage.innerHTML = `<div class="big">${spelling}</div><div class="sub">${tr.string(stringNumber(inst, card.string))}</div>`;
       }
@@ -685,7 +686,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
       inst.strings.forEach((_, s) => {
         for (let f = 0; f <= inst.frets; f++) if (pitchClass(inst, s, f) === pc) marks.push({ string: s, fret: f, kind: "same" });
       });
-      if (card.dir === "zone") {
+      if (isArea(card)) {
         for (const pos of card.positions) marks.push({ ...pos, kind: "correct" });
         for (const m of zoneMisses) marks.push({ ...m, kind: "wrong" });
       } else {
