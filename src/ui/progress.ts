@@ -12,7 +12,6 @@ import { renderFretboard } from "./fretboard";
 import { attachPopup, cardPopupHtml, heat, heatMarks, LOCKED, UNSEEN, zonePopupHtml } from "./heat";
 import { dayBars, lastDays, sumMs, toolSplit } from "./practice-view";
 
-const DIRS: Direction[] = ["pos2name", "name2pos"];
 const TABS = [["notes", "#/fortschritt"], ["time", "#/fortschritt/zeit"], ["data", "#/fortschritt/daten"], ["guitar", "#/fortschritt/gitarre"]] as const;
 const PAGE_SIZE_DAYS = 14;
 let rerenderShown = 0; // days that were open before an edit re-rendered the page
@@ -39,12 +38,13 @@ export const progressPage: Page = (root, app) => {
   root.innerHTML = header("notes");
   const popup = attachPopup(root);
 
-  for (const dir of DIRS) {
+  for (const kind of ["pos2name", "text2name", "name2pos"] as const) {
     const h = document.createElement("h2");
-    h.textContent = `${tr.dir[dir]} · ${tr.target} ${secs(target(dir), 1)}`;
+    const timedBy: Direction = kind === "text2name" ? "pos2name" : kind; // text → name runs on the position → name target
+    h.textContent = `${kind === "text2name" ? tr.session.kinds.text2name : tr.dir[kind]} · ${tr.target} ${secs(target(timedBy), 1)}`;
     const board = renderFretboard(inst, {
-      marks: heatMarks(inst, dir, app.state),
-      onMarkHover: (m, ev) => (m ? popup.show(ev, `${dir}:${m.string}:${m.fret}`, () => cardPopupHtml(inst, dir, m, app.state)) : popup.hide()),
+      marks: heatMarks(inst, kind, app.state),
+      onMarkHover: (m, ev) => (m ? popup.show(ev, `${kind}:${m.string}:${m.fret}`, () => cardPopupHtml(inst, kind, m, app.state)) : popup.hide()),
     });
     root.append(h, board);
   }

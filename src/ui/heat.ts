@@ -1,9 +1,9 @@
-import { cardIdFor, type Direction, type Position, targetFor, unlockOrder, type ZoneCard } from "../core/cards";
+import { cardIdFor, type Direction, type Position, targetFor, textCardId, unlockOrder, type ZoneCard } from "../core/cards";
 import { historySeries } from "../core/history";
 import { type Instrument, pitchClass, stringNumber } from "../core/instrument";
 import { type CardStats, cardTimeMs, confidence } from "../core/stats";
 import { type AppState, getUnlocked } from "../core/store";
-import { unlockedCardIds, unlockedZoneIds } from "../core/unlock";
+import { unlockedIdsFor, unlockedZoneIds } from "../core/unlock";
 import { lineChart } from "./chart";
 import { num, secs } from "./fmt";
 import { label, t } from "./i18n";
@@ -15,11 +15,16 @@ export const LOCKED = "rgba(237, 230, 218, 0.22)"; // unlit pearl on the rosewoo
 /** 0 → red, ≥1 → green. */
 export const heat = (c: number) => `hsl(${Math.round(Math.min(1, c) * 130)} 60% 50%)`;
 
-export function heatMarks(inst: Instrument, dir: Direction, state: AppState): Mark[] {
-  const ids = unlockedCardIds(inst, dir, getUnlocked(state, inst)[dir]);
-  const target = state.settings.targetMs[dir];
+/** A heatmap board: a direction, or text → name (one card per position, unlocked and timed like position → name). */
+export type HeatKind = Direction | "text2name";
+const idOf = (inst: Instrument, kind: HeatKind, p: Position) => (kind === "text2name" ? textCardId(inst, p) : cardIdFor(inst, kind, p));
+const targetOf = (kind: HeatKind, state: AppState) => state.settings.targetMs[kind === "text2name" ? "pos2name" : kind];
+
+export function heatMarks(inst: Instrument, kind: HeatKind, state: AppState): Mark[] {
+  const ids = unlockedIdsFor(inst, kind, getUnlocked(state, inst));
+  const target = targetOf(kind, state);
   return unlockOrder(inst).map((p) => {
-    const cardId = cardIdFor(inst, dir, p);
+    const cardId = idOf(inst, kind, p);
     return {
       ...p,
       cardId,
@@ -36,18 +41,18 @@ function ago(ts: number, now: number): string {
   return days <= 0 ? p.today : days === 1 ? p.yesterday : p.daysAgo(days);
 }
 
-export function cardPopupHtml(inst: Instrument, dir: Direction, pos: Position, state: AppState, now = Date.now()): string {
-  const id = cardIdFor(inst, dir, pos);
+export function cardPopupHtml(inst: Instrument, kind: HeatKind, pos: Position, state: AppState, now = Date.now()): string {
+  const id = idOf(inst, kind, pos);
   const s = state.cards[id];
-  const target = state.settings.targetMs[dir];
-  const unlocked = unlockedCardIds(inst, dir, getUnlocked(state, inst)[dir]).has(id);
+  const target = targetOf(kind, state);
+  const unlocked = unlockedIdsFor(inst, kind, getUnlocked(state, inst)).has(id);
   const tr = t();
   const note = label(pitchClass(inst, pos.string, pos.fret), "sharp");
-  const head = `<strong>${note}</strong> · ${tr.stringFret(stringNumber(inst, pos.string), pos.fret)} · ${tr.dir[dir]}${
+  const head = `<strong>${note}</strong> · ${tr.stringFret(stringNumber(inst, pos.string), pos.fret)} · ${kind === "text2name" ? tr.session.kinds.text2name : tr.dir[kind]}${
     unlocked ? "" : ` · ${tr.popup.locked}`
   }`;
   // name → position is one card per string and note, so 0 and 12 share it and light up together
-  const others = unlockOrder(inst).filter((p) => p.string === pos.string && p.fret !== pos.fret && cardIdFor(inst, dir, p) === id).map((p) => p.fret);
+  const others = unlockOrder(inst).filter((p) => p.string === pos.string && p.fret !== pos.fret && idOf(inst, kind, p) === id).map((p) => p.fret);
   return detailsHtml(others.length ? `${head}<br><span class="popup-also">${tr.popup.alsoFret(others)}</span>` : head, s, target, now);
 }
 
