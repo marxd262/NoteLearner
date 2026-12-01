@@ -29,6 +29,9 @@ type Phase = "idle" | "asking" | "feedback" | "paused";
 /** A wrong click is heard first, the asked place right after it. */
 const RIGHT_TONE_DELAY_MS = 400;
 
+/** Pointer movement on the board (px since the answer) that counts as "I want to look": holds auto-next. */
+const HOLD_MOVE_PX = 15;
+
 export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & { voice?: Voice } = {}): Page {
   const d: GuitarDeps = { openInput, listInputs, raf: (cb) => requestAnimationFrame(cb), caf: (id) => cancelAnimationFrame(id), ...deps };
   return (root, app) => {
@@ -54,7 +57,10 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
     let feedbackTimer: number | undefined;
     let timerLeft = 0; // ms still to wait before auto-advance
     let timerFrom = 0; // when the current wait started
-    let hovering = false; // the pointer is on the evaluation: hold the timer
+    let hovering = false; // the pointer was moved on purpose on the board: hold the timer
+    let pointer: { x: number; y: number } | null = null; // last pointer position on the board
+    let holdFrom: { x: number; y: number } | null = null; // where the pointer was when the evaluation began
+    let evaluated = false; // an evaluation exists in this session: a pause shows it
     let lastLine = "";
     let lastCorrect = true;
     // zone question in progress: spots found so far and wrong clicks
@@ -145,7 +151,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
       <div class="stats" data-stats></div>
       <div class="autobar" data-autobar aria-hidden="true"></div>
       <p class="hint correct-hint" data-correct-hint hidden>${tr.session.correctHint}</p>
-      <p class="actions"><button type="button" class="primary" data-next hidden>${tr.next} ${kbd("Space")}</button></p>
+      <p class="actions"><button type="button" class="primary" data-next hidden>${tr.next} ${kbd("Space")}</button> <span class="pause-hint" data-pausehint hidden>${kbd("P")} ${tr.session.pause}</span></p>
       <section class="eval" data-eval hidden></section>
       <p class="hint" data-hint></p>`;
     const $ = <T extends Element>(sel: string) => root.querySelector<T>(sel)!;
@@ -167,6 +173,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
     const board = $<HTMLElement>("[data-board]");
     const names = $<HTMLElement>("[data-names]");
     const nextBtn = $<HTMLButtonElement>("[data-next]");
+    const pauseHint = $<HTMLElement>("[data-pausehint]");
     const evalEl = $<HTMLElement>("[data-eval]");
     const popup = attachPopup(root);
     nextBtn.addEventListener("click", () => phase === "feedback" && nextQuestion());
@@ -230,6 +237,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
     function startAutoNext(correct: boolean) {
       stopAutoNext();
       hovering = false;
+      holdFrom = pointer; // movement is measured from where the pointer was at the answer
       if (!auto().on) return;
       timerLeft = correct ? auto().okMs : auto().badMs;
       autobar.style.animationDuration = `${timerLeft}ms`;
@@ -237,19 +245,23 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
       autobar.setAttribute("data-running", "");
       runTimer();
     }
-    // a pointer merely resting there (hands on the guitar) does not hold; moving it during the evaluation does
-    for (const sel of ["[data-eval]", "[data-stats]", "[data-board]"]) {
-      const el = $<HTMLElement>(sel);
-      el.addEventListener("mousemove", () => {
-        if (phase !== "feedback" || hovering) return;
-        hovering = true;
-        holdTimer();
-      });
-      el.addEventListener("mouseleave", () => {
-        hovering = false;
-        if (autobar.hasAttribute("data-running") && feedbackTimer === undefined && phase === "feedback") runTimer();
-      });
-    }
+    // only a clear movement on the board holds (a twitch after a click does not); it resumes when the pointer leaves
+    const boardEl = $<HTMLElement>("[data-board]");
+    boardEl.addEventListener("mousemove", (e) => {
+      const at = { x: e.clientX, y: e.clientY };
+      if (phase !== "feedback") return void (pointer = at);
+      holdFrom ??= pointer ?? at;
+      pointer = at;
+      if (hovering || Math.hypot(at.x - holdFrom.x, at.y - holdFrom.y) < HOLD_MOVE_PX) return;
+      hovering = true;
+      holdTimer();
+    });
+    boardEl.addEventListener("mouseleave", () => {
+      pointer = null;
+      if (!hovering) return;
+      hovering = false;
+      if (autobar.hasAttribute("data-running") && feedbackTimer === undefined && phase === "feedback") runTimer();
+    });
     // positions locked by lowering a target on this page; raising it again gives back those that sit at the new value
     const lockedByDrop: Record<Direction, Set<number>> = { pos2name: new Set(), name2pos: new Set() };
 
@@ -518,6 +530,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
     }
 
     function renderEval(kind: CardKind) {
+      evaluated = true;
       // zones live on the name→position board, text → name on the position → name board
       const dir: Direction = kind === "zone" ? "name2pos" : kind === "text2name" ? "pos2name" : kind;
       const u = getUnlocked(app.state, inst);
@@ -577,8 +590,9 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
     function renderStage() {
       names.hidden = !(byName(card) && (phase === "asking" || phase === "feedback"));
       nextBtn.hidden = phase !== "feedback";
-      evalEl.hidden = phase !== "feedback";
-      if (phase !== "feedback") popup.hide();
+      pauseHint.hidden = phase !== "asking" && phase !== "feedback";
+      evalEl.hidden = !(phase === "feedback" || (phase === "paused" && evaluated)); // a pause shows the last evaluation
+      if (evalEl.hidden) popup.hide();
       const micError = gi.error();
       if (micError && (phase === "idle" || phase === "paused"))
         stage.innerHTML = `<div class="sub">${micError} · <a href="#/fortschritt/gitarre">${tr.session.guitarSetup}</a></div>`;
@@ -750,9 +764,10 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
       gi.disarm();
       stopAutoNext();
       app.pauseTracking?.();
-      if (phase === "feedback") card = undefined; // already answered: resume with a fresh card
+      const answered = phase === "feedback";
+      if (answered) card = undefined; // already answered: resume with a fresh card
       phase = "paused";
-      marks = [];
+      if (!answered) marks = []; // paused while asking: no hint on the board; an answer keeps its marks to read
       renderStage();
       renderBoard();
     }
@@ -772,6 +787,11 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
       }
       if ((e.target as HTMLElement)?.closest?.("input, select")) return;
       if (MODIFIERS.has(e.key)) return;
+      if ((e.key === "p" || e.key === "P") && (phase === "asking" || phase === "feedback")) {
+        e.preventDefault();
+        if (!e.repeat) pause();
+        return;
+      }
       if (phase === "feedback") {
         // only Space (next) and Esc (end) act while waiting for confirmation
         if (e.key === " ") {
@@ -804,6 +824,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
 
     function end() {
       silence();
+      evaluated = false;
       gi.disarm();
       stopAutoNext();
       app.pauseTracking?.();

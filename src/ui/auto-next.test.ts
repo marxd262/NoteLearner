@@ -55,20 +55,93 @@ describe("auto-next per input with a timer bar", () => {
     expect(inFeedback()).toBe(false);
   });
 
-  it("hovering the evaluation pauses and resumes with the remaining time", () => {
+  const move = (el: Element, x: number, y = 100) => el.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y, bubbles: true }));
+
+  it("a small movement on the board after answering does not hold auto-next", () => {
     const { root, right, inFeedback, bar } = mount();
+    const board = root.querySelector("[data-board]")!;
     key(" ");
+    move(board, 100); // the pointer rests on the board
+    key(right);
+    move(board, 106, 104); // a twitch of the hand: 7 px
+    expect(bar().hasAttribute("data-paused")).toBe(false);
+    vi.advanceTimersByTime(800);
+    expect(inFeedback()).toBe(false);
+  });
+
+  it("a clear movement on the board holds until the pointer leaves it, then resumes with the remaining time", () => {
+    const { root, right, inFeedback, bar } = mount();
+    const board = root.querySelector("[data-board]")!;
+    key(" ");
+    move(board, 100);
     key(right);
     vi.advanceTimersByTime(400);
-    root.querySelector("[data-stats]")!.dispatchEvent(new MouseEvent("mousemove"));
+    move(board, 130); // 30 px: on purpose
     expect(bar().hasAttribute("data-paused")).toBe(true);
-    vi.advanceTimersByTime(2000);
-    expect(inFeedback()).toBe(true);
-    root.querySelector("[data-stats]")!.dispatchEvent(new MouseEvent("mouseleave"));
+    vi.advanceTimersByTime(5000);
+    expect(inFeedback()).toBe(true); // no automatic resume while it stays on the board
+    board.dispatchEvent(new MouseEvent("mouseleave"));
     vi.advanceTimersByTime(399);
     expect(inFeedback()).toBe(true);
     vi.advanceTimersByTime(1);
     expect(inFeedback()).toBe(false);
+  });
+
+  it("the evaluation text and the result line no longer hold auto-next", () => {
+    const { root, right, inFeedback, bar } = mount();
+    key(" ");
+    key(right);
+    for (const sel of ["[data-eval]", "[data-stats]"]) {
+      move(root.querySelector(sel)!, 0);
+      move(root.querySelector(sel)!, 200, 300);
+    }
+    expect(bar().hasAttribute("data-paused")).toBe(false);
+    vi.advanceTimersByTime(800);
+    expect(inFeedback()).toBe(false);
+  });
+
+  it("P pauses during the evaluation; the evaluation stays visible; Space brings a new question", () => {
+    const { root, right, inFeedback } = mount();
+    key(" ");
+    key(right);
+    const evaluation = root.querySelector<HTMLElement>("[data-eval]")!;
+    const shown = evaluation.innerHTML;
+    key("p");
+    vi.advanceTimersByTime(3000);
+    expect(root.querySelector("[data-stage]")!.textContent).toContain("Pausiert");
+    expect(evaluation.hidden).toBe(false);
+    expect(evaluation.innerHTML).toBe(shown);
+    expect(root.querySelectorAll("[data-board] circle.mark").length).toBeGreaterThan(0); // the answer's marks stay
+    key(" ");
+    expect(inFeedback()).toBe(false);
+    expect(root.querySelector("[data-stage]")!.textContent).not.toContain("Pausiert");
+  });
+
+  it("P pauses while asking and shows the previous question's evaluation", () => {
+    const { root, right } = mount();
+    key(" ");
+    key(right);
+    key(" "); // next question
+    key("p");
+    expect(root.querySelector("[data-stage]")!.textContent).toContain("Pausiert");
+    expect(root.querySelector<HTMLElement>("[data-eval]")!.hidden).toBe(false);
+  });
+
+  it("P before any answer pauses without an evaluation", () => {
+    const { root } = mount();
+    key(" ");
+    key("p");
+    expect(root.querySelector("[data-stage]")!.textContent).toContain("Pausiert");
+    expect(root.querySelector<HTMLElement>("[data-eval]")!.hidden).toBe(true);
+  });
+
+  it("the pause key is shown while practising", () => {
+    const { root } = mount();
+    const hint = () => root.querySelector<HTMLElement>("[data-pausehint]")!;
+    expect(hint().hidden).toBe(true);
+    key(" ");
+    expect(hint().hidden).toBe(false);
+    expect(hint().textContent).toContain("P");
   });
 
   it("Space goes on at once while the timer runs", () => {

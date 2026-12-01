@@ -494,7 +494,11 @@ describe("review fixes", () => {
     const { root } = mount(d, (s) => (s.settings.autoNextBy.guitar.on = true));
     await start();
     pluck(45);
-    root.querySelector("[data-board]")!.dispatchEvent(new MouseEvent("mousemove"));
+    // reaching for the mouse to correct: it enters the board and travels on to the place
+    const board = root.querySelector("[data-board]")!;
+    board.dispatchEvent(new MouseEvent("mousemove", { clientX: 10, clientY: 40 }));
+    expect(root.querySelector("[data-autobar]")!.hasAttribute("data-paused")).toBe(false);
+    board.dispatchEvent(new MouseEvent("mousemove", { clientX: 60, clientY: 50 }));
     expect(root.querySelector("[data-autobar]")!.hasAttribute("data-paused")).toBe(true);
   });
 
