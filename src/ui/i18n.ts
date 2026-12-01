@@ -95,6 +95,11 @@ const de = {
     weakest: "Schwächste Karten",
     types: "Kartentypen",
     kinds: { zone: "Zone", text2name: "Text → Name" },
+    textPrompt: {
+      stringFirst: (k: number, f: number) => `Saite ${k} · Bund ${f}`,
+      fretFirst: (k: number, f: number) => `Bund ${f} · Saite ${k}`,
+      open: (k: number) => `leere Saite ${k}`,
+    },
     zoneRange: (from: number, to: number) => `Bund ${from}–${to}`,
     zonesFree: (a: number, b: number) => `Zonen: ${a} / ${b} frei`,
     weakestZones: "Schwächste Zonen:",
@@ -403,6 +408,11 @@ const en: Dict = {
     weakest: "Weakest cards",
     types: "Card types",
     kinds: { zone: "Zone", text2name: "Text → Name" },
+    textPrompt: {
+      stringFirst: (k, f) => `String ${k} · fret ${f}`,
+      fretFirst: (k, f) => `Fret ${f} · string ${k}`,
+      open: (k) => `open string ${k}`,
+    },
     zoneRange: (from, to) => `Frets ${from}–${to}`,
     zonesFree: (a, b) => `Zones: ${a} / ${b} unlocked`,
     weakestZones: "Weakest zones:",
