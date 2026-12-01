@@ -447,6 +447,17 @@ describe("review fixes", () => {
     expect(changes).toBe(0);
   });
 
+  it("with guitar text→name is greyed and falls back like position→name", async () => {
+    const { root, app } = mount(deps(), (s) => (s.settings.cardTypes = ["text2name"]));
+    const box = root.querySelector<HTMLInputElement>('.multi-pop input[value="text2name"]')!;
+    expect(box.disabled).toBe(true);
+    expect(box.parentElement!.querySelector<HTMLElement>("[data-only-kb]")?.hidden).toBe(false);
+    await start();
+    expect(root.querySelector("[data-prompt]")).toBeNull();
+    expect(root.querySelector("[data-stage] .sub")!.textContent).toMatch(/Saite \d/); // a name → position card
+    expect(app.state.settings.cardTypes).toEqual(["text2name"]);
+  });
+
   it("switching to guitar while paused drops a pos2name card", async () => {
     const d = deps();
     const { root } = mount(d, (s) => {

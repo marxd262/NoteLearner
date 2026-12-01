@@ -1,4 +1,5 @@
-import { buildCards, type Card, CARD_KINDS, type CardKind, type Direction, type Position, targetFor, unlockOrder } from "../core/cards";
+import { buildCards, type Card, CARD_KINDS, KEYBOARD_ONLY, type CardKind, type Direction, type Position, targetFor, unlockOrder } from "../core/cards";
+import { textPrompt } from "./text-prompt";
 import { type InputState, parseKey } from "../core/input";
 import { INSTRUMENTS, isNatural, pitchClass, stringNumber } from "../core/instrument";
 import { cardWeight, gapFor, Selector, weakPool } from "../core/select";
@@ -40,6 +41,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     let phase: Phase = "idle";
     let card: Card | undefined;
     let spelling = "";
+    let prompt = ""; // text → name: the question in words, fixed for the question
     let shownAt = 0;
     let input: InputState = { pending: 0 };
     let marks: Mark[] = [];
@@ -68,12 +70,14 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     /** The types asked now: with guitar, position → name cannot be played; the keyboard choice stays saved. */
     const kinds = (): CardKind[] => {
       if (!guitar()) return settings.cardTypes;
-      const playable = settings.cardTypes.filter((k) => k !== "pos2name");
+      const playable = settings.cardTypes.filter((k) => !KEYBOARD_ONLY.includes(k));
       return playable.length ? playable : ["name2pos"];
     };
+    /** Position → name and text → name: the answer is a name (keyboard or name buttons). */
+    const byName = (c?: Card): c is Extract<Card, { dir: "pos2name" | "text2name" }> => c?.dir === "pos2name" || c?.dir === "text2name";
     /** A₂: the octave as subscript digits, so the result line in mono type stays one tidy run of text. */
     const noteHtml = noteText;
-    const dirs = (): Direction[] => kinds().filter((k): k is Direction => k !== "zone");
+    const dirs = (): Direction[] => kinds().filter((k): k is Direction => k === "pos2name" || k === "name2pos");
     const kindLabel = (k: CardKind) => (k === "zone" || k === "text2name" ? tr.session.kinds[k] : DIR_LABEL[k]);
     const unlockedIds = (k: CardKind) => unlockedIdsFor(inst, k, getUnlocked(app.state, inst));
     const conf = (c: Card) => confidence(stats(c.id), targetOf(c));
@@ -94,7 +98,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
           <span class="multi" data-types>
             <button type="button" class="multi-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="session-types" title="${tr.session.types}"></button>
             <span class="multi-pop" id="session-types" role="group" aria-label="${tr.session.types}" hidden>
-              ${CARD_KINDS.map((k) => `<label><input type="checkbox" value="${k}"> ${kindLabel(k)}<span class="kind-count" data-kind-count="${k}"></span>${k === "pos2name" ? ` <span class="only-kb" data-only-kb>${tr.session.onlyKeyboard}</span>` : ""}</label>`).join("")}
+              ${CARD_KINDS.map((k) => `<label><input type="checkbox" value="${k}"> ${kindLabel(k)}<span class="kind-count" data-kind-count="${k}"></span>${KEYBOARD_ONLY.includes(k) ? ` <span class="only-kb" data-only-kb>${tr.session.onlyKeyboard}</span>` : ""}</label>`).join("")}
             </span></span>
           <span class="inseg" role="group" aria-label="${tr.session.input}" data-input-mode><span class="inseg-label">${tr.session.input}</span>
             <button type="button" data-mode="keyboard">${tr.session.keyboard}</button><button type="button" data-mode="guitar">${tr.session.guitar}</button></span>
@@ -250,7 +254,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     const boxes = [...pickPop.querySelectorAll<HTMLInputElement>("input")];
     const renderPicker = () => {
       for (const b of boxes) {
-        const off = guitar() && b.value === "pos2name";
+        const off = guitar() && KEYBOARD_ONLY.includes(b.value as CardKind);
         b.checked = kinds().includes(b.value as CardKind);
         b.disabled = off || (b.checked && kinds().length === 1);
         (b.parentElement as HTMLElement).title = off ? tr.session.onlyKeyboard : "";
@@ -273,11 +277,12 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     document.addEventListener("click", onDocClick);
     for (const b of boxes)
       b.addEventListener("change", () => {
-        // with guitar and only position → name chosen, name → position is ticked as a fallback, not as a choice
-        const fallback = guitar() && !settings.cardTypes.some((k) => k !== "pos2name");
+        // with guitar and only keyboard-only kinds chosen, name → position is ticked as a fallback, not as a choice
+        const fallback = guitar() && settings.cardTypes.every((k) => KEYBOARD_ONLY.includes(k));
         const chosen = CARD_KINDS.filter((k) => boxes.find((x) => x.value === k)!.checked && !(fallback && k === "name2pos"));
-        // with guitar the position → name box is greyed: keep whether the keyboard asks it
-        settings.cardTypes = guitar() && settings.cardTypes.includes("pos2name") ? ["pos2name", ...chosen.filter((k) => k !== "pos2name")] : chosen;
+        // with guitar the keyboard-only boxes are greyed: keep whether the keyboard asks them
+        const kept = guitar() ? settings.cardTypes.filter((k) => KEYBOARD_ONLY.includes(k)) : [];
+        settings.cardTypes = CARD_KINDS.filter((k) => kept.includes(k) || (chosen.includes(k) && !(guitar() && KEYBOARD_ONLY.includes(k))));
         renderPicker();
         renderStatus();
         app.save();
@@ -325,7 +330,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     function renderChips() {
       const targets = guitar()
         ? [settings.targetMs.guitar]
-        : [...new Set(kinds().map((k) => (k === "pos2name" ? "pos2name" : "name2pos")))].sort().reverse().map((d) => settings.targetMs[d]);
+        : [...new Set(kinds().map((k) => (KEYBOARD_ONLY.includes(k) ? "pos2name" : "name2pos")))].sort().reverse().map((d) => settings.targetMs[d]);
       $("[data-chip-target]").textContent = tr.session.chipTarget(targets.map(sec).join(" / "));
       const a = auto();
       $("[data-chip-auto]").textContent = a.on ? tr.session.chipAuto(sec(a.okMs), sec(a.badMs)) : tr.session.chipAutoOff;
@@ -427,7 +432,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
       b.addEventListener("mousedown", (e) => {
         e.preventDefault();
         (document.activeElement as HTMLElement | null)?.blur?.();
-        if (phase === "asking" && card?.dir === "pos2name") answer(pc === card.pc, b.textContent!);
+        if (phase === "asking" && byName(card)) answer(pc === card.pc, b.textContent!);
       });
       names.appendChild(b);
     }
@@ -482,7 +487,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
 
     function posText(c: Card): string {
       if (c.dir === "zone") return `${label(c.pc, "sharp")} · ${tr.session.zoneRange(c.from, c.to)}`;
-      const where = c.dir === "pos2name" ? tr.stringFret(stringNumber(inst, c.string), c.fret) : tr.string(stringNumber(inst, c.string));
+      const where = byName(c) ? tr.stringFret(stringNumber(inst, c.string), c.fret) : tr.string(stringNumber(inst, c.string));
       return `${label(c.pc, "sharp")} (${where})`;
     }
 
@@ -543,7 +548,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
     }
 
     function renderStage() {
-      names.hidden = !(card?.dir === "pos2name" && (phase === "asking" || phase === "feedback"));
+      names.hidden = !(byName(card) && (phase === "asking" || phase === "feedback"));
       nextBtn.hidden = phase !== "feedback";
       evalEl.hidden = phase !== "feedback";
       if (phase !== "feedback") popup.hide();
@@ -552,9 +557,10 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
         stage.innerHTML = `<div class="sub">${micError} · <a href="#/fortschritt/gitarre">${tr.session.guitarSetup}</a></div>`;
       else if (phase === "idle") stage.innerHTML = `<div class="sub">${kbd("Space")} ${tr.session.toStart}</div>`;
       else if (phase === "paused") stage.innerHTML = `<div class="sub">${tr.session.paused} · ${kbd("Space")} ${tr.session.toResume}</div>`;
-      else if (card?.dir === "pos2name") {
+      else if (byName(card)) {
         const p = input.pending === 1 ? "♯ _" : input.pending === -1 ? "♭ _" : "?";
-        stage.innerHTML = `<div class="big">${phase === "asking" ? p : label(card.pc, "sharp")}</div>`;
+        const ask = card.dir === "text2name" ? `<div class="prompt" data-prompt>${prompt}</div>` : "";
+        stage.innerHTML = `${ask}<div class="big">${phase === "asking" ? p : label(card.pc, "sharp")}</div>`;
       } else if (card?.dir === "zone") {
         stage.innerHTML = `<div class="big">${spelling}</div><div class="sub">${tr.session.zoneRange(card.from, card.to)}</div>`;
       } else if (card) {
@@ -574,6 +580,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
       if (!card) return;
       input = { pending: 0 };
       marks = card.dir === "pos2name" ? [{ string: card.string, fret: card.fret, kind: "target" }] : [];
+      if (card.dir === "text2name") prompt = textPrompt(stringNumber(inst, card.string), card.fret, Math.random); // no mark: only the words
       found = new Set();
       zoneMisses = [];
       extraMisses = 0;
@@ -744,7 +751,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> = 
         else if (phase === "asking" && performance.now() - shownAt > SPACE_BOUNCE_MS) pause();
         return;
       }
-      if (phase === "asking" && card?.dir === "pos2name") {
+      if (phase === "asking" && byName(card)) {
         const r = parseKey(input, { key: e.key, shiftKey: e.shiftKey, repeat: e.repeat, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey }, currentNaming());
         if (r.handled) {
           e.preventDefault();
