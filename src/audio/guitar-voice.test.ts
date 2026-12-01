@@ -19,7 +19,8 @@ function bin(x: Float32Array, sr: number, f: number, from: number, to: number) {
   return Math.hypot(re, im);
 }
 
-describe("guitar voice", () => {
+// renders whole notes: CPU-bound, and slow on a shared CI runner with every test file in parallel
+describe("guitar voice", { timeout: 30_000 }, () => {
   it("every place is in tune (±3 cents) at 44.1 and 48 kHz", () => {
     for (const sr of [44100, 48000])
       for (let s = 0; s < 6; s++)
