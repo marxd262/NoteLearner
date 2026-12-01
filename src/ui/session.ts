@@ -494,7 +494,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
     }
 
     function zoneClick(s: number, f: number) {
-      if (card?.dir !== "zone" || f < card.from || f > card.to) return; // outside the zone: ignored
+      if (!isArea(card) || f < card.from || f > card.to) return; // outside the zone: ignored
       const key = `${s}:${f}`;
       if (pitchClass(inst, s, f) === card.pc) {
         if (found.has(key)) return;
@@ -514,12 +514,12 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
       const click = (s: number, f: number) => {
         if (phase === "feedback" && lastViaGuitar) return correctLast(s, f);
         if (phase !== "asking" || guitar()) return;
-        if (card?.dir === "zone") return zoneClick(s, f);
+        if (isArea(card)) return zoneClick(s, f);
         if (card?.dir !== "name2pos" || s !== card.string) return; // other strings ignored
         answer(card.frets.includes(f), "", { string: s, fret: f });
       };
       const hl = card?.dir === "name2pos" && phase !== "idle" ? card.string : undefined;
-      const zone = card?.dir === "zone" && phase !== "idle" ? ([card.from, card.to] as [number, number]) : undefined;
+      const zone = isArea(card) && phase !== "idle" ? ([card.from, card.to] as [number, number]) : undefined;
       board.replaceChildren(renderFretboard(inst, { marks, highlightString: hl, zone, onFretClick: click }));
     }
 
@@ -569,6 +569,13 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
           const weakest = [...zones].sort((a, b) => conf(a) - conf(b)).slice(0, 5);
           html += `<div class="outlook"><h2>${tr.session.zonesFree(zones.length, totals.zone)}</h2>
             ${weakest.length ? `<div>${tr.session.weakestZones}</div><ul>${weakest.map((c) => `<li>${posText(c)} · ${tr.confidence} ${confText(c)}</li>`).join("")}</ul>` : ""}</div>`;
+        }
+        if (kinds().includes("allnote")) {
+          const ids = unlockedIds("allnote");
+          const free = allCards.filter((c) => c.dir === "allnote" && ids.has(c.id));
+          const weakest = [...free].sort((a, b) => conf(a) - conf(b)).slice(0, 5);
+          html += `<div class="outlook"><h2>${tr.session.kinds.allnote}: ${tr.free(free.length, totals.allnote)}</h2>
+            ${weakest.length ? `<div>${tr.session.weakest}</div><ul>${weakest.map((c) => `<li>${posText(c)} · ${tr.confidence} ${confText(c)}</li>`).join("")}</ul>` : ""}</div>`;
         }
       } else {
         const list = p.map((c) => `<li>${posText(c)} · ${kindLabel(c.dir)} · ${tr.confidence} ${confText(c)}</li>`);
@@ -720,7 +727,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
         if (s !== c.string) return;
         correct = c.frets.includes(f);
         lastClicked = { string: s, fret: f };
-      } else if (c.dir === "zone") {
+      } else if (isArea(c)) {
         const i = zoneMisses.findIndex((m) => m.string === s && m.fret === f);
         if (i < 0) return;
         zoneMisses.splice(i, 1);
@@ -748,7 +755,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
 
     /** "heard A₂ (string 5, fret 0)" for a name → position card, the heard notes in order for a zone. */
     function heardText(c: Card): string {
-      if (c.dir === "zone") return tr.session.heardList(heardNotes.map(noteHtml).join(", "));
+      if (isArea(c)) return tr.session.heardList(heardNotes.map(noteHtml).join(", "));
       const last = heardNotes.at(-1);
       if (last === undefined) return "";
       return tr.session.heard(noteHtml(last), heardAt ? tr.stringFret(stringNumber(inst, heardAt.string), heardAt.fret) : "");
