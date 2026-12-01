@@ -592,3 +592,53 @@ describe("the input opens with guitar, before the first question", () => {
     expect(root.querySelector("[data-stage]")!.textContent).toContain("Saite");
   });
 });
+
+describe("Alle Stellen on the guitar, string by string", () => {
+  // only the card E (pc 4) is free: all its places on frets 0–12 are unlocked in name→position
+  const ePlaces: [number, number][] = [[0, 0], [0, 12], [1, 7], [2, 2], [3, 9], [4, 5], [5, 0], [5, 12]];
+  const onlyE = (s: AppState) => {
+    s.settings.cardTypes = ["allnote"];
+    s.unlocked[GUITAR_6_STD.id].name2pos = ePlaces.map(([st, f]) => idx(st, f));
+  };
+  const hl = (root: HTMLElement) => [...root.querySelectorAll("line.string")].indexOf(root.querySelector("line.string.hl")!);
+  const greens = (root: HTMLElement) => root.querySelectorAll("[data-board] circle.mark.correct").length;
+  const hit = (root: HTMLElement, s: number, f: number) => root.querySelectorAll("[data-board] rect.hit")[s * 13 + f].dispatchEvent(new Event("mousedown"));
+
+  it("the same pitch counts once per string, in string order", async () => {
+    const { root, app } = mount(deps(), onlyE);
+    await start();
+    expect(root.querySelector("[data-stage] .big")!.textContent).toBe("E");
+    expect(hl(root)).toBe(0);
+    const steps: [number, number][] = [[40, 0], [52, 1], [52, 2], [52, 3], [64, 4], [64, 5], [64, 5]];
+    steps.forEach(([midi, string], i) => {
+      pluck(midi);
+      expect(greens(root), `after pluck ${i + 1}`).toBe(i + 1);
+      expect(hl(root), `after pluck ${i + 1}`).toBe(string);
+    });
+    expect(attempts(app)).toHaveLength(0);
+    pluck(76);
+    expect(attempts(app)).toHaveLength(1);
+    expect(attempts(app)[0].correct).toBe(true);
+  });
+
+  it("a place on a later string is ignored until its string", async () => {
+    const { root, app } = mount(deps(), onlyE);
+    await start();
+    pluck(64); // E₄ belongs to G, B and e — not to the low E string
+    expect(greens(root)).toBe(0);
+    expect(root.querySelectorAll("[data-board] circle.mark.wrong")).toHaveLength(0);
+    expect(hl(root)).toBe(0);
+    expect(attempts(app)).toHaveLength(0);
+  });
+
+  it("a wrong note is a miss on the current string; a correction click drops it", async () => {
+    const { root, app } = mount(deps(), onlyE);
+    await start();
+    pluck(41); // F₂: low E string fret 1
+    expect(root.querySelectorAll("[data-board] circle.mark.wrong")).toHaveLength(1);
+    for (const m of [40, 52, 52, 52, 64, 64, 64, 76]) pluck(m);
+    expect(attempts(app)[0].correct).toBe(false);
+    hit(root, 0, 1); // the red place: it was a misdetection
+    expect(attempts(app).at(-1)).toMatchObject({ correct: true, corrected: true });
+  });
+});

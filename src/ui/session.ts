@@ -1,4 +1,4 @@
-import { buildCards, type Card, CARD_KINDS, isArea, KEYBOARD_ONLY, type CardKind, type Direction, type Position, targetFor, unlockOrder } from "../core/cards";
+import { buildCards, type Card, CARD_KINDS, isArea, KEYBOARD_ONLY, type CardKind, type Direction, type Position, targetFor, unlockOrder, type ZoneCard } from "../core/cards";
 import { textPrompt } from "./text-prompt";
 import { createVoice, type Voice } from "./voice";
 import { type InputState, parseKey } from "../core/input";
@@ -421,6 +421,32 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
       void withMic(nextQuestion);
     }
 
+    /**
+     * Alle Stellen on the guitar goes string by string (low E first): pitch alone cannot tell strings apart, and on
+     * frets 0–12 the same pitch lies on up to three strings. The current string is the lowest one with an open place.
+     */
+    const currentString = (c: ZoneCard) => Math.min(...c.positions.filter((p) => !found.has(`${p.string}:${p.fret}`)).map((p) => p.string));
+    function allNotePlayed(c: ZoneCard, midi: number, ms: number) {
+      const cur = currentString(c);
+      const spot = c.positions.find((p) => p.string === cur && !found.has(`${p.string}:${p.fret}`) && inst.strings[p.string] + p.fret === midi);
+      if (spot) {
+        found.add(`${spot.string}:${spot.fret}`);
+        marks.push({ ...spot, kind: "correct" });
+      } else if (midi % 12 === c.pc) {
+        return; // the right name for another string or octave: it counts when its string comes
+      } else {
+        const fret = midi - inst.strings[cur];
+        if (fret < c.from || fret > c.to) extraMisses++;
+        else if (!zoneMisses.some((m) => m.string === cur && m.fret === fret)) {
+          zoneMisses.push({ string: cur, fret });
+          marks.push({ string: cur, fret, kind: "wrong" });
+        }
+      }
+      if (found.size === c.positions.length) return answer(zoneMisses.length === 0 && extraMisses === 0, "", undefined, { input: "guitar", ms });
+      gi.arm(shownAt, accepts()); // the next open places are the right notes now
+      renderBoard();
+    }
+
     /** One played note: decides a name → position card, or finds/misses a spot of a zone. */
     function onGuitarAnswer(a: GuitarAnswer) {
       if (!card) return;
@@ -432,6 +458,7 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
         const onString = fret >= 0 && fret <= inst.frets ? { string: card.string, fret } : undefined;
         return answer(card.frets.some((f) => open + f === a.midi), "", onString, { input: "guitar", ms });
       }
+      if (card.dir === "allnote") return allNotePlayed(card, a.midi, ms);
       if (card.dir !== "zone") return;
       const z = card;
       const spot = z.positions.find((p) => inst.strings[p.string] + p.fret === a.midi);
@@ -518,7 +545,10 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
         if (card?.dir !== "name2pos" || s !== card.string) return; // other strings ignored
         answer(card.frets.includes(f), "", { string: s, fret: f });
       };
-      const hl = card?.dir === "name2pos" && phase !== "idle" ? card.string : undefined;
+      const hl =
+        card?.dir === "name2pos" && phase !== "idle" ? card.string
+        : card?.dir === "allnote" && guitar() && phase === "asking" ? currentString(card) // string by string on the guitar
+        : undefined;
       const zone = isArea(card) && phase !== "idle" ? ([card.from, card.to] as [number, number]) : undefined;
       board.replaceChildren(renderFretboard(inst, { marks, highlightString: hl, zone, onFretClick: click }));
     }
@@ -621,6 +651,10 @@ export function sessionPage(mode: "learn" | "weak", deps: Partial<GuitarDeps> & 
     function accepts(): (midi: number) => boolean {
       const c = card;
       if (c?.dir === "name2pos") return (m) => c.frets.some((f) => inst.strings[c.string] + f === m);
+      if (c?.dir === "allnote") {
+        const cur = currentString(c);
+        return (m) => c.positions.some((p) => p.string === cur && !found.has(`${p.string}:${p.fret}`) && inst.strings[p.string] + p.fret === m);
+      }
       if (c?.dir === "zone") return (m) => c.positions.some((p) => !found.has(`${p.string}:${p.fret}`) && inst.strings[p.string] + p.fret === m);
       return () => false;
     }
