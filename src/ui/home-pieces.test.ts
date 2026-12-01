@@ -36,6 +36,16 @@ describe("mode cards show a piece of the product", () => {
     const chips = [...root.querySelectorAll(".mode-weak .piece-chips .chip")].map((c) => c.textContent);
     expect(chips[0]).toBe("A · 5");
   });
+  it("weak chips show 0–12 for Alle Stellen", () => {
+    const st = defaultState();
+    st.settings.cardTypes = ["allnote"];
+    st.unlocked["gtr6-std"].name2pos = [...Array(78).keys()];
+    st.cards["gtr6-std:allnote:9"] = { attempts: [{ ts: 0, ms: 90000, correct: false }], total: 1, wrong: 1, firstSeen: 0 };
+    const root = document.createElement("div");
+    document.body.replaceChildren(root);
+    homePage(root, { state: st, save: vi.fn(() => true) });
+    expect([...root.querySelectorAll(".mode-weak .piece-chips .chip")].map((c) => c.textContent)[0]).toBe("A · 0–12");
+  });
   it("weak spot chips never repeat: fret 0/12 and both directions of one note share a chip", () => {
     const root = document.createElement("div");
     homePage(root, { state: defaultState(), save: vi.fn(() => true) }); // fresh: open E is free as 0, 12 and name → position

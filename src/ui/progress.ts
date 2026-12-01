@@ -72,6 +72,28 @@ export const progressPage: Page = (root, app) => {
   });
   root.append(zh, zt);
 
+  // Alle Stellen: one cell per note, like the zone cells
+  const allIds = unlockedZoneIds(inst, u.name2pos, "allnote");
+  const alls = buildCards(inst).filter((c): c is ZoneCard => c.dir === "allnote");
+  const ah = document.createElement("h2");
+  ah.textContent = `${tr.session.kinds.allnote} · ${tr.free(allIds.size, alls.length)}`;
+  const at = document.createElement("table");
+  at.className = "zone-table";
+  at.setAttribute("data-allnotes", "");
+  const cell = (c: ZoneCard) => {
+    const s = stats(c.id);
+    const color = !allIds.has(c.id) ? LOCKED : s?.attempts.length ? heat(confidence(s, targetFor(c, app.state.settings.targetMs))) : UNSEEN;
+    return `<td><span class="zone-cell" data-allnote-card="${c.id}" style="background:${color}"></span></td>`;
+  };
+  at.innerHTML = `<thead><tr>${alls.map((c) => `<th>${label(c.pc, "sharp")}</th>`).join("")}</tr></thead><tbody><tr>${alls.map(cell).join("")}</tr></tbody>`;
+  at.querySelectorAll<HTMLElement>("[data-allnote-card]").forEach((el) => {
+    const c = alls.find((z) => z.id === el.dataset.allnoteCard)!;
+    el.addEventListener("mouseenter", (ev) => popup.show(ev, c.id, () => zonePopupHtml(inst, c, app.state)));
+    el.addEventListener("mousemove", (ev) => popup.show(ev, c.id, () => zonePopupHtml(inst, c, app.state)));
+    el.addEventListener("mouseleave", () => popup.hide());
+  });
+  root.append(ah, at);
+
   const status = (dir: Direction, i: number) => {
     const id = cardIdFor(inst, dir, order[i]);
     if (!unlockedCardIds(inst, dir, u[dir]).has(id)) return `<td class="st-next">${tr.progress.upcoming}</td>`;

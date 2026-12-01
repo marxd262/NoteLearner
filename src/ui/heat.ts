@@ -56,11 +56,11 @@ export function cardPopupHtml(inst: Instrument, kind: HeatKind, pos: Position, s
   return detailsHtml(others.length ? `${head}<br><span class="popup-also">${tr.popup.alsoFret(others)}</span>` : head, s, target, now);
 }
 
-/** Popup for a zone card ("B · frets 3–6"). */
+/** Popup for an area card ("B · frets 3–6 · Zone", "B · frets 0–12 · Alle Stellen"). */
 export function zonePopupHtml(inst: Instrument, card: ZoneCard, state: AppState, now = Date.now()): string {
   const tr = t();
-  const unlocked = unlockedZoneIds(inst, getUnlocked(state, inst).name2pos).has(card.id);
-  const head = `<strong>${label(card.pc, "sharp")}</strong> · ${tr.session.zoneRange(card.from, card.to)} · ${tr.session.kinds.zone}${
+  const unlocked = unlockedZoneIds(inst, getUnlocked(state, inst).name2pos, card.dir).has(card.id);
+  const head = `<strong>${label(card.pc, "sharp")}</strong> · ${tr.session.zoneRange(card.from, card.to)} · ${tr.session.kinds[card.dir]}${
     unlocked ? "" : ` · ${tr.popup.locked}`
   }`;
   return detailsHtml(head, state.cards[card.id], targetFor(card, state.settings.targetMs), now);
